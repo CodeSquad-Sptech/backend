@@ -11,7 +11,10 @@ import br.com.code_squad.classes.repository.infoArquivo.matriculas.quantidades.*
 import br.com.code_squad.classes.service.DatetimeService;
 import br.com.code_squad.classes.service.EmailService;
 import br.com.code_squad.classes.service.ImportacaoService;
+import br.com.code_squad.classes.service.S3Service;
+import io.github.cdimascio.dotenv.Dotenv;
 
+import java.io.InputStream;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
@@ -21,15 +24,31 @@ public class Main {
         EmailService email = new EmailService();
         DatetimeService time = new DatetimeService();
 
-        Path arquivo = args.length > 0
-                ? Path.of(args[0])
-                : Path.of("planilhas", "teste1.xlsx");
-        System.out.println(time.horaAtual() + "INFO:Caminho do arquivo definido");
-
-        System.out.println(time.horaAtual() + "INFO:Iniciar tentativa de leitura");
         try {
-            List<CursoImportadoDTO> cursos =
-                    new LeituraDados().extrairCursos(arquivo);
+            System.out.println(time.horaAtual() + "INFO:Iniciar tentativa de leitura");
+            Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
+            String bucket = dotenv.get("S3_BUCKET");
+            String nomeArquivo;
+            List<CursoImportadoDTO> cursos;
+
+            if (bucket != null && !bucket.isBlank()) {
+                String chave = args.length > 0 ? args[0] : dotenv.get("S3_CHAVE");
+                nomeArquivo = Path.of(chave).getFileName().toString();
+
+                try (S3Service s3 = new S3Service(dotenv.get("AWS_REGION", "us-east-1"));
+                     InputStream in = s3.abrir(bucket, chave)) { cursos = new LeituraDados().extrairCursos(in, chave);
+                } catch (Exception e) {
+                    System.out.println(e);
+                    return;
+                }
+            } else {
+                Path arquivo = args.length > 0 ? Path.of(args[0]) : Path.of("planilhas", "teste1.xlsx");
+                nomeArquivo = arquivo.getFileName().toString();
+                cursos = new LeituraDados().extrairCursos(arquivo);
+            }
+
+            System.out.println(time.horaAtual() + "INFO:Caminho do arquivo definido");
+
 
             System.out.println(time.horaAtual() + "INFO:Lista iniciada");
 
@@ -62,7 +81,7 @@ public class Main {
 
                 Importacao importacao = new Importacao(
                         null,
-                        arquivo.getFileName().toString(),
+                        nomeArquivo,
                         LocalDate.now().toString(),
                         idUsuario
                 );
