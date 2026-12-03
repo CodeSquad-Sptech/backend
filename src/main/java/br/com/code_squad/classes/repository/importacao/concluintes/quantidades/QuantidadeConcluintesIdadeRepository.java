@@ -1,0 +1,25 @@
+package br.com.code_squad.classes.repository.importacao.concluintes.quantidades;
+
+import br.com.code_squad.classes.model.importacao.concluintes.quantidades.QuantidadeConcluintesIdade;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+public class QuantidadeConcluintesIdadeRepository {
+    private final JdbcTemplate jdbcTemplate;
+
+    public QuantidadeConcluintesIdadeRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    public void inserir(QuantidadeConcluintesIdade quantidadeConcluintesIdade){
+        String sql = """
+                INSERT INTO quantidade_concluintes_idade (concluintes0a17, concluintes18a24, 
+                concluintes25a29, concluintes30a34, concluintes35a39, concluintes40a49, 
+                concluintes50a59, concluintes60Mais, fkInfoConcluintes) VALUES (
+                """ + "? ,".repeat(8) + "?)";
+        jdbcTemplate.update(sql, quantidadeConcluintesIdade.getI0a17(), quantidadeConcluintesIdade.getI18a24(),
+                quantidadeConcluintesIdade.getI25a29(), quantidadeConcluintesIdade.getI30a34(),
+                quantidadeConcluintesIdade.getI35a39(), quantidadeConcluintesIdade.getI40a49(),
+                quantidadeConcluintesIdade.getI50a59(), quantidadeConcluintesIdade.getI60Mais(),
+                quantidadeConcluintesIdade.getFk());
+    }
+}

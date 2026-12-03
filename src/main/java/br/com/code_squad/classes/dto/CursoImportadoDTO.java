@@ -1,18 +1,18 @@
 package br.com.code_squad.classes.dto;
 
-import br.com.code_squad.classes.model.infoArquivo.InfoCurso;
-import br.com.code_squad.classes.model.infoArquivo.concluintes.quantidades.QuantidadeConcluintesIdade;
-import br.com.code_squad.classes.model.infoArquivo.concluintes.quantidades.QuantidadeConcluintesOutros;
-import br.com.code_squad.classes.model.infoArquivo.concluintes.quantidades.QuantidadeConcluintesRaca;
-import br.com.code_squad.classes.model.infoArquivo.concluintes.quantidades.QuantidadeConcluintesRede;
-import br.com.code_squad.classes.model.infoArquivo.concluintes.quantidades.QuantidadeConcluintesSexo;
-import br.com.code_squad.classes.model.infoArquivo.concluintes.quantidades.QuantidadeConcluintesTurno;
-import br.com.code_squad.classes.model.infoArquivo.matriculas.quantidades.QuantidadeMatriculasIdade;
-import br.com.code_squad.classes.model.infoArquivo.matriculas.quantidades.QuantidadeMatriculasOutros;
-import br.com.code_squad.classes.model.infoArquivo.matriculas.quantidades.QuantidadeMatriculasRaca;
-import br.com.code_squad.classes.model.infoArquivo.matriculas.quantidades.QuantidadeMatriculasSexo;
-import br.com.code_squad.classes.model.infoArquivo.matriculas.quantidades.QuantidadeMatriculasTurno;
-import br.com.code_squad.classes.model.infoArquivo.matriculas.quantidades.QuantidadeMatriculasRede;
+import br.com.code_squad.classes.model.importacao.InfoCurso;
+import br.com.code_squad.classes.model.importacao.concluintes.quantidades.QuantidadeConcluintesIdade;
+import br.com.code_squad.classes.model.importacao.concluintes.quantidades.QuantidadeConcluintesOutros;
+import br.com.code_squad.classes.model.importacao.concluintes.quantidades.QuantidadeConcluintesRaca;
+import br.com.code_squad.classes.model.importacao.concluintes.quantidades.QuantidadeConcluintesRede;
+import br.com.code_squad.classes.model.importacao.concluintes.quantidades.QuantidadeConcluintesSexo;
+import br.com.code_squad.classes.model.importacao.concluintes.quantidades.QuantidadeConcluintesTurno;
+import br.com.code_squad.classes.model.importacao.matriculas.quantidades.QuantidadeMatriculasIdade;
+import br.com.code_squad.classes.model.importacao.matriculas.quantidades.QuantidadeMatriculasOutros;
+import br.com.code_squad.classes.model.importacao.matriculas.quantidades.QuantidadeMatriculasRaca;
+import br.com.code_squad.classes.model.importacao.matriculas.quantidades.QuantidadeMatriculasSexo;
+import br.com.code_squad.classes.model.importacao.matriculas.quantidades.QuantidadeMatriculasTurno;
+import br.com.code_squad.classes.model.importacao.matriculas.quantidades.QuantidadeMatriculasRede;
 
 public class CursoImportadoDTO {
 

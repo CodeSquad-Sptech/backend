@@ -2,7 +2,7 @@ package br.com.code_squad;
 
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.core.ResponseInputStream;
-import software.amazon.awssdk.regions.providers.DefaultAwsRegionProviderChain;
+import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
@@ -27,9 +27,13 @@ public class ClienteS3 implements AutoCloseable {
         this.bucket = bucketConfigurado == null || bucketConfigurado.isBlank()
                 ? "bucket.sujo"
                 : bucketConfigurado;
+        String regiaoConfigurada = System.getenv("AWS_REGION");
+        Region regiao = regiaoConfigurada == null || regiaoConfigurada.isBlank()
+                ? Region.US_EAST_1
+                : Region.of(regiaoConfigurada);
         this.s3 = S3Client.builder()
                 .credentialsProvider(DefaultCredentialsProvider.create())
-                .region(DefaultAwsRegionProviderChain.builder().build().getRegion())
+                .region(regiao)
                 .build();
     }
 

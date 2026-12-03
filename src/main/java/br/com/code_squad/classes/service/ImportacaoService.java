@@ -2,21 +2,25 @@ package br.com.code_squad.classes.service;
 
 import br.com.code_squad.classes.dto.CursoImportadoDTO;
 
-import br.com.code_squad.classes.model.infoArquivo.Importacao;
-import br.com.code_squad.classes.model.infoArquivo.InfoCurso;
-import br.com.code_squad.classes.model.infoArquivo.matriculas.InfoMatriculas;
-import br.com.code_squad.classes.model.infoArquivo.concluintes.InfoConcluintes;
-import br.com.code_squad.classes.model.infoArquivo.matriculas.quantidades.*;
-import br.com.code_squad.classes.model.infoArquivo.concluintes.quantidades.*;
+import br.com.code_squad.classes.model.importacao.Importacao;
+import br.com.code_squad.classes.model.importacao.InfoCurso;
+import br.com.code_squad.classes.model.importacao.matriculas.InfoMatriculas;
+import br.com.code_squad.classes.model.importacao.concluintes.InfoConcluintes;
+import br.com.code_squad.classes.model.importacao.matriculas.quantidades.*;
+import br.com.code_squad.classes.model.importacao.concluintes.quantidades.*;
 
-import br.com.code_squad.classes.repository.infoArquivo.ImportacaoRepository;
-import br.com.code_squad.classes.repository.infoArquivo.InfoCursoRepository;
-import br.com.code_squad.classes.repository.infoArquivo.matriculas.InfoMatriculaRepository;
-import br.com.code_squad.classes.repository.infoArquivo.concluintes.InfoConcluintesRepository;
-import br.com.code_squad.classes.repository.infoArquivo.matriculas.quantidades.*;
-import br.com.code_squad.classes.repository.infoArquivo.concluintes.quantidades.*;
+import br.com.code_squad.classes.repository.importacao.ImportacaoRepository;
+import br.com.code_squad.classes.repository.importacao.InfoCursoRepository;
+import br.com.code_squad.classes.repository.importacao.matriculas.InfoMatriculaRepository;
+import br.com.code_squad.classes.repository.importacao.concluintes.InfoConcluintesRepository;
+import br.com.code_squad.classes.repository.importacao.matriculas.quantidades.*;
+import br.com.code_squad.classes.repository.importacao.concluintes.quantidades.*;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ImportacaoService {
 
@@ -38,6 +42,8 @@ public class ImportacaoService {
     private final QuantidadeConcluintesSexoRepository concluintesSexoRepository;
     private final QuantidadeConcluintesTurnoRepository concluintesTurnoRepository;
     private final QuantidadeConcluintesRedeRepository concluintesRedeRepository;
+    private final TransactionTemplate transactionTemplate;
+
     public ImportacaoService(
             ImportacaoRepository importacaoRepository,
             InfoCursoRepository infoCursoRepository,
@@ -54,7 +60,8 @@ public class ImportacaoService {
             QuantidadeConcluintesRacaRepository concluintesRacaRepository,
             QuantidadeConcluintesSexoRepository concluintesSexoRepository,
             QuantidadeConcluintesTurnoRepository concluintesTurnoRepository,
-            QuantidadeConcluintesRedeRepository concluintesRedeRepository) {
+            QuantidadeConcluintesRedeRepository concluintesRedeRepository,
+            PlatformTransactionManager transactionManager) {
 
         this.importacaoRepository = importacaoRepository;
         this.infoCursoRepository = infoCursoRepository;
@@ -74,9 +81,10 @@ public class ImportacaoService {
         this.concluintesSexoRepository = concluintesSexoRepository;
         this.concluintesTurnoRepository = concluintesTurnoRepository;
         this.concluintesRedeRepository = concluintesRedeRepository;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
-    public Integer importar(
+    public ImportacaoResultado importar(
             Importacao importacao,
             List<CursoImportadoDTO> cursos) {
 
@@ -86,35 +94,62 @@ public class ImportacaoService {
             );
         }
 
+        Integer idImportacao = transactionTemplate.execute(status -> executarImportacao(importacao, cursos));
+        if (idImportacao == null) {
+            throw new IllegalStateException("A transação não retornou o ID da importação.");
+        }
+
+        return new ImportacaoResultado(idImportacao, contarRegistros(cursos));
+    }
+
+    private Integer executarImportacao(Importacao importacao, List<CursoImportadoDTO> cursos) {
         for (CursoImportadoDTO cursoDTO : cursos) {
-
             if (cursoDTO == null || cursoDTO.getInfoCurso() == null) {
-                throw new IllegalArgumentException(
-                        "O DTO e os dados do curso são obrigatórios."
-                );
+                throw new IllegalArgumentException("O DTO e os dados do curso são obrigatórios.");
             }
-
             importacao.adicionarCurso(cursoDTO.getInfoCurso());
         }
 
         Integer idImportacao = importacaoRepository.inserir(importacao);
-
         for (int i = 0; i < importacao.getCursos().size(); i++) {
-
             InfoCurso infoCurso = importacao.getCursos().get(i);
             CursoImportadoDTO cursoDTO = cursos.get(i);
-
             infoCurso.setFkImportacao(idImportacao);
-
             Integer idCurso = infoCursoRepository.inserir(infoCurso);
-
             salvarMatriculas(cursoDTO, idCurso);
-
             salvarConcluintes(cursoDTO, idCurso);
-
         }
-
         return idImportacao;
+    }
+
+    private Map<String, Integer> contarRegistros(List<CursoImportadoDTO> cursos) {
+        Map<String, Integer> quantidades = new LinkedHashMap<>();
+        quantidades.put("importacao", 1);
+        quantidades.put("info_curso", cursos.size());
+        quantidades.put("info_matriculas", cursos.size());
+        quantidades.put("info_concluintes", cursos.size());
+
+        for (CursoImportadoDTO curso : cursos) {
+            contarSePresente(quantidades, "quantidade_matriculas_idade", curso.getQuantidadeMatriculasIdade());
+            contarSePresente(quantidades, "quantidade_matriculas_raca", curso.getQuantidadeMatriculasRaca());
+            contarSePresente(quantidades, "quantidade_matriculas_sexo", curso.getQuantidadeMatriculasSexo());
+            contarSePresente(quantidades, "quantidade_matriculas_turno", curso.getQuantidadeMatriculasTurno());
+            contarSePresente(quantidades, "quantidade_matriculas_outros", curso.getQuantidadeMatriculasOutros());
+            contarSePresente(quantidades, "quantidade_matriculas_rede", curso.getQuantidadeMatriculasRede());
+            contarSePresente(quantidades, "quantidade_concluintes_idade", curso.getQuantidadeConcluintesIdade());
+            contarSePresente(quantidades, "quantidade_concluintes_outros", curso.getQuantidadeConcluintesOutros());
+            contarSePresente(quantidades, "quantidade_concluintes_raca", curso.getQuantidadeConcluintesRaca());
+            contarSePresente(quantidades, "quantidade_concluintes_sexo", curso.getQuantidadeConcluintesSexo());
+            contarSePresente(quantidades, "quantidade_concluintes_turno", curso.getQuantidadeConcluintesTurno());
+            contarSePresente(quantidades, "quantidade_concluintes_rede", curso.getQuantidadeConcluintesRede());
+        }
+        return quantidades;
+    }
+
+    private void contarSePresente(Map<String, Integer> quantidades, String tabela, Object entidade) {
+        if (entidade != null) {
+            quantidades.merge(tabela, 1, Integer::sum);
+        }
     }
 
     private void salvarMatriculas(
