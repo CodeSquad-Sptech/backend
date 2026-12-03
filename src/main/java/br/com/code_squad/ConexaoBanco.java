@@ -9,11 +9,12 @@ public class ConexaoBanco {
 
     public ConexaoBanco() {
         BasicDataSource basicDataSource = new BasicDataSource();
-        basicDataSource.setUrl("jdbc:mysql://localhost:3306/evolua"
-        + "?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci"
-        );
-        basicDataSource.setUsername("root");
-        basicDataSource.setPassword("urubu100");
+        basicDataSource.setUrl(System.getenv().getOrDefault(
+                "DB_URL",
+                "jdbc:mysql://localhost:3306/evolua?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci"
+        ));
+        basicDataSource.setUsername(System.getenv().getOrDefault("DB_USER", "root"));
+        basicDataSource.setPassword(System.getenv().getOrDefault("DB_PASSWORD", "urubu100"));
 
         this.basicDataSource = basicDataSource;
         this.jdbcTemplate = new JdbcTemplate(basicDataSource);

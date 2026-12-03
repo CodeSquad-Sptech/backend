@@ -7,7 +7,7 @@ public class DatetimeService {
 
     public String horaAtual() {
         LocalDateTime agora = LocalDateTime.now();
-        DateTimeFormatter formatador = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss:SSS");
+        DateTimeFormatter formatador = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
         return agora.format(formatador);
     }

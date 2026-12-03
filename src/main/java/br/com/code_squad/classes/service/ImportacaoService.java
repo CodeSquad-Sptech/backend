@@ -38,8 +38,6 @@ public class ImportacaoService {
     private final QuantidadeConcluintesSexoRepository concluintesSexoRepository;
     private final QuantidadeConcluintesTurnoRepository concluintesTurnoRepository;
     private final QuantidadeConcluintesRedeRepository concluintesRedeRepository;
-    private DatetimeService time = new DatetimeService();
-
     public ImportacaoService(
             ImportacaoRepository importacaoRepository,
             InfoCursoRepository infoCursoRepository,
@@ -84,17 +82,15 @@ public class ImportacaoService {
 
         if (importacao == null || cursos == null) {
             throw new IllegalArgumentException(
-                    time.horaAtual() + "ERRO: A importação e a lista de cursos são obrigatórias."
+                    "A importação e a lista de cursos são obrigatórias."
             );
         }
-
-        System.out.println(time.horaAtual() + " | INFO | Processo de importação iniciado | Evolua");
 
         for (CursoImportadoDTO cursoDTO : cursos) {
 
             if (cursoDTO == null || cursoDTO.getInfoCurso() == null) {
                 throw new IllegalArgumentException(
-                        time.horaAtual() + "ERRO: O DTO e os dados do curso são obrigatórios."
+                        "O DTO e os dados do curso são obrigatórios."
                 );
             }
 
@@ -103,14 +99,10 @@ public class ImportacaoService {
 
         Integer idImportacao = importacaoRepository.inserir(importacao);
 
-        System.out.println(time.horaAtual() + " | INFO | ID da importação: " + idImportacao + " | Evolua");
-
         for (int i = 0; i < importacao.getCursos().size(); i++) {
 
             InfoCurso infoCurso = importacao.getCursos().get(i);
             CursoImportadoDTO cursoDTO = cursos.get(i);
-
-            System.out.println(time.horaAtual() + " | INFO | Iniciando processamento do curso: " + infoCurso.getNomeCurso() + " | Evolua");
 
             infoCurso.setFkImportacao(idImportacao);
 
@@ -120,10 +112,7 @@ public class ImportacaoService {
 
             salvarConcluintes(cursoDTO, idCurso);
 
-            System.out.println(time.horaAtual() + " | INFO | Curso processado: " + infoCurso.getNomeCurso() + " | Evolua");
         }
-
-        System.out.println(time.horaAtual() + " | INFO | Importação finalizada com ID: " + idImportacao + " | Evolua");
 
         return idImportacao;
     }
@@ -131,8 +120,6 @@ public class ImportacaoService {
     private void salvarMatriculas(
             CursoImportadoDTO cursoDTO,
             Integer idCurso) {
-
-        System.out.println(time.horaAtual() + " | INFO | Processo de salvar matriculas iniciado." + " | Evolua");
 
         InfoMatriculas infoMatriculas =
                 new InfoMatriculas(null, idCurso);
@@ -143,74 +130,55 @@ public class ImportacaoService {
         QuantidadeMatriculasIdade idade =
                 cursoDTO.getQuantidadeMatriculasIdade();
 
-        System.out.println(time.horaAtual() + " | INFO | Objeto idade inicializado" + " | Evolua");
-
         if (idade != null) {
             idade.setFk(idInfoMatriculas);
             matriculasIdadeRepository.inserir(idade);
-            System.out.println(time.horaAtual() + " | INFO | idade " + idade + " salva" + " | Evolua");
         }
 
         QuantidadeMatriculasRaca raca =
                 cursoDTO.getQuantidadeMatriculasRaca();
 
-        System.out.println(time.horaAtual() + " | INFO | Objeto raca inicializado" + " | Evolua");
-
         if (raca != null) {
             raca.setFk(idInfoMatriculas);
             matriculasRacaRepository.inserir(raca);
-            System.out.println(time.horaAtual() + " | INFO | raca " + raca + " salva" + " | Evolua");
         }
 
         QuantidadeMatriculasSexo sexo =
                 cursoDTO.getQuantidadeMatriculasSexo();
 
-        System.out.println(time.horaAtual() + " | INFO | Objeto sexo inicializado" + " | Evolua");
-
         if (sexo != null) {
             sexo.setFk(idInfoMatriculas);
             matriculasSexoRepository.inserir(sexo);
-            System.out.println(time.horaAtual() + " | INFO | sexo " + sexo + " salva" + " | Evolua");
         }
 
         QuantidadeMatriculasTurno turno =
                 cursoDTO.getQuantidadeMatriculasTurno();
 
-        System.out.println(time.horaAtual() + " | INFO | Objeto turno inicializado" + " | Evolua");
-
         if (turno != null) {
             turno.setFk(idInfoMatriculas);
             matriculasTurnoRepository.inserir(turno);
-            System.out.println(time.horaAtual() + " | INFO | turno " + turno + " salva" + " | Evolua");
         }
 
         QuantidadeMatriculasOutros outros =
                 cursoDTO.getQuantidadeMatriculasOutros();
 
-        System.out.println(time.horaAtual() + " | INFO | Objeto outros inicializado" + " | Evolua");
-
         if (outros != null) {
             outros.setFk(idInfoMatriculas);
             matriculasOutrosRepository.inserir(outros);
-            System.out.println(time.horaAtual() + " | INFO | outros " + outros + " salva" + " | Evolua");
         }
 
         QuantidadeMatriculasRede rede =
                 cursoDTO.getQuantidadeMatriculasRede();
 
-        System.out.println(time.horaAtual() + " | INFO | Objeto rede inicializado" + " | Evolua");
-
         if (rede != null) {
             rede.setFk(idInfoMatriculas);
             matriculasRedeRepository.inserir(rede);
-            System.out.println(time.horaAtual() + " | INFO | rede " + rede + " salva" + " | Evolua");
         }
     }
 
     private void salvarConcluintes(
             CursoImportadoDTO cursoDTO,
             Integer idCurso) {
-        System.out.println(time.horaAtual() + " | INFO | Processo de salvar concluintes iniciado." + " | Evolua");
 
         InfoConcluintes infoConcluintes =
                 new InfoConcluintes(null, idCurso);
@@ -221,67 +189,49 @@ public class ImportacaoService {
         QuantidadeConcluintesIdade idade =
                 cursoDTO.getQuantidadeConcluintesIdade();
 
-        System.out.println(time.horaAtual() + " | INFO | Objeto idade inicializado" + " | Evolua");
-
         if (idade != null) {
             idade.setFk(idInfoConcluintes);
             concluintesIdadeRepository.inserir(idade);
-            System.out.println(time.horaAtual() + " | INFO | idade " + idade + " salva" + " | Evolua");
         }
 
         QuantidadeConcluintesOutros outros =
                 cursoDTO.getQuantidadeConcluintesOutros();
 
-        System.out.println(time.horaAtual() + " | INFO | Objeto outros inicializado" + " | Evolua");
-
         if (outros != null) {
             outros.setFk(idInfoConcluintes);
             concluintesOutrosRepository.inserir(outros);
-            System.out.println(time.horaAtual() + " | INFO | raca " + outros + " salva" + " | Evolua");
         }
 
         QuantidadeConcluintesRaca raca =
                 cursoDTO.getQuantidadeConcluintesRaca();
 
-        System.out.println(time.horaAtual() + " | INFO | Objeto raca inicializado" + " | Evolua");
-
         if (raca != null) {
             raca.setFk(idInfoConcluintes);
             concluintesRacaRepository.inserir(raca);
-            System.out.println(time.horaAtual() + " | INFO | sexo " + raca + " salva" + " | Evolua");
         }
 
         QuantidadeConcluintesSexo sexo =
                 cursoDTO.getQuantidadeConcluintesSexo();
 
-        System.out.println(time.horaAtual() + " | INFO | Objeto sexo inicializado" + " | Evolua");
-
         if (sexo != null) {
             sexo.setFk(idInfoConcluintes);
             concluintesSexoRepository.inserir(sexo);
-            System.out.println(time.horaAtual() + " | INFO | turno " + sexo + " salva" + " | Evolua");
         }
 
         QuantidadeConcluintesTurno turno =
                 cursoDTO.getQuantidadeConcluintesTurno();
 
-        System.out.println(time.horaAtual() + " | INFO | Objeto turno inicializado" + " | Evolua");
-
         if (turno != null) {
             turno.setFk(idInfoConcluintes);
             concluintesTurnoRepository.inserir(turno);
-            System.out.println(time.horaAtual() + " | INFO | outros " + turno + " salva" + " | Evolua");
         }
 
         QuantidadeConcluintesRede rede =
                 cursoDTO.getQuantidadeConcluintesRede();
 
-        System.out.println(time.horaAtual() + " | INFO | Objeto rede inicializado" + " | Evolua");
-
         if (rede != null) {
             rede.setFk(idInfoConcluintes);
             concluintesRedeRepository.inserir(rede);
-            System.out.println(time.horaAtual() + " | INFO | rede " + rede + " salva" + " | Evolua");
         }
     }
 }

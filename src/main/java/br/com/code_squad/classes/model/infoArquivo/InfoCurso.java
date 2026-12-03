@@ -1,7 +1,5 @@
 package br.com.code_squad.classes.model.infoArquivo;
 
-import java.time.LocalDate;
-
 public class InfoCurso {
     private Integer idInfoCurso;
     private Integer ano;
