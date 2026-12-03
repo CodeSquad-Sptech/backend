@@ -16,6 +16,7 @@ import java.util.Locale;
 
 public class ClienteS3 implements AutoCloseable {
 
+    private static final String PREFIXO_ADICIONADO = "ADICIONADO_";
     private static final String PREFIXO_PROCESSADOS = "processados/";
 
     private final String bucket;
@@ -39,6 +40,7 @@ public class ClienteS3 implements AutoCloseable {
                 .contents()
                 .stream()
                 .filter(objeto -> objeto.key().toLowerCase(Locale.ROOT).endsWith(".xlsx"))
+                .filter(objeto -> !objeto.key().startsWith(PREFIXO_ADICIONADO))
                 .filter(objeto -> !objeto.key().startsWith(PREFIXO_PROCESSADOS))
                 .toList();
     }
@@ -50,8 +52,8 @@ public class ClienteS3 implements AutoCloseable {
                 .build());
     }
 
-    public void moverParaProcessados(String chave) {
-        String chaveDestino = PREFIXO_PROCESSADOS + chave;
+    public void renomearObjetoComoAdicionado(String chave) {
+        String chaveDestino = PREFIXO_ADICIONADO + chave;
         s3.copyObject(CopyObjectRequest.builder()
                 .sourceBucket(bucket)
                 .sourceKey(chave)

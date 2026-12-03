@@ -83,7 +83,7 @@ public class Main {
                         validarCursos(cursos);
 
                         importarCursos(service, chave, idUsuario, cursos);
-                        clienteS3.moverParaProcessados(chave);
+                        clienteS3.renomearObjetoComoAdicionado(chave);
                         logInfo("Concluído: " + cursos.size() + " cursos", time);
                         importacoesConcluidas++;
                     } catch (Exception e) {
