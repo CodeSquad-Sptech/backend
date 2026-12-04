@@ -8,6 +8,7 @@ import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.S3Object;
 
@@ -16,17 +17,13 @@ import java.util.Locale;
 
 public class ClienteS3 implements AutoCloseable {
 
-    private static final String PREFIXO_ADICIONADO = "ADICIONADO_";
-    private static final String PREFIXO_PROCESSADOS = "processados/";
-
-    private final String bucket;
+    private final String bucketSujo;
+    private final String bucketLimpo;
     private final S3Client s3;
 
     public ClienteS3() {
-        String bucketConfigurado = System.getenv("BUCKET_SUJO");
-        this.bucket = bucketConfigurado == null || bucketConfigurado.isBlank()
-                ? "bucket.sujo"
-                : bucketConfigurado;
+        this.bucketSujo = bucketObrigatorio("S3_BUCKET_SUJO");
+        this.bucketLimpo = bucketObrigatorio("S3_BUCKET_LIMPO");
         String regiaoConfigurada = System.getenv("AWS_REGION");
         Region regiao = regiaoConfigurada == null || regiaoConfigurada.isBlank()
                 ? Region.US_EAST_1
@@ -39,35 +36,60 @@ public class ClienteS3 implements AutoCloseable {
 
     public List<S3Object> listarPlanilhas() {
         return s3.listObjectsV2Paginator(ListObjectsV2Request.builder()
-                        .bucket(bucket)
+                        .bucket(bucketSujo)
                         .build())
                 .contents()
                 .stream()
+                .filter(objeto -> !objeto.key().contains("/"))
                 .filter(objeto -> objeto.key().toLowerCase(Locale.ROOT).endsWith(".xlsx"))
-                .filter(objeto -> !objeto.key().startsWith(PREFIXO_ADICIONADO))
-                .filter(objeto -> !objeto.key().startsWith(PREFIXO_PROCESSADOS))
                 .toList();
     }
 
     public ResponseInputStream<GetObjectResponse> abrirObjeto(String chave) {
         return s3.getObject(GetObjectRequest.builder()
-                .bucket(bucket)
+                .bucket(bucketSujo)
                 .key(chave)
                 .build());
     }
 
-    public void renomearObjetoComoAdicionado(String chave) {
-        String chaveDestino = PREFIXO_ADICIONADO + chave;
+    public int obterFkUsuario(String chave) {
+        String idUsuario = s3.headObject(HeadObjectRequest.builder()
+                        .bucket(bucketSujo)
+                        .key(chave)
+                        .build())
+                .metadata()
+                .get("idusuario");
+        if (idUsuario == null) {
+            return 1;
+        }
+        try {
+            return Integer.parseInt(idUsuario);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(
+                    "O metadado S3 \"idusuario\" deve conter um número inteiro.", e
+            );
+        }
+    }
+
+    public void moverParaBucketLimpo(String chave) {
         s3.copyObject(CopyObjectRequest.builder()
-                .sourceBucket(bucket)
+                .sourceBucket(bucketSujo)
                 .sourceKey(chave)
-                .destinationBucket(bucket)
-                .destinationKey(chaveDestino)
+                .destinationBucket(bucketLimpo)
+                .destinationKey(chave)
                 .build());
         s3.deleteObject(DeleteObjectRequest.builder()
-                .bucket(bucket)
+                .bucket(bucketSujo)
                 .key(chave)
                 .build());
+    }
+
+    private static String bucketObrigatorio(String variavel) {
+        String bucket = System.getenv(variavel);
+        if (bucket == null || bucket.isBlank()) {
+            throw new IllegalStateException("A variável de ambiente " + variavel + " é obrigatória.");
+        }
+        return bucket;
     }
 
     @Override

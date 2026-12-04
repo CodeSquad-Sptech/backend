@@ -21,10 +21,11 @@ public class ImportacaoLogService implements AutoCloseable {
     private final S3Client s3;
 
     public ImportacaoLogService() {
-        String bucketConfigurado = System.getenv("BUCKET_SUJO");
-        this.bucket = bucketConfigurado == null || bucketConfigurado.isBlank()
-                ? "bucket.sujo"
-                : bucketConfigurado;
+        String bucketConfigurado = System.getenv("S3_BUCKET_SUJO");
+        if (bucketConfigurado == null || bucketConfigurado.isBlank()) {
+            throw new IllegalStateException("A variável de ambiente S3_BUCKET_SUJO é obrigatória.");
+        }
+        this.bucket = bucketConfigurado;
 
         String regiaoConfigurada = System.getenv("AWS_REGION");
         Region regiao = regiaoConfigurada == null || regiaoConfigurada.isBlank()
