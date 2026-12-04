@@ -4,6 +4,8 @@ import br.com.code_squad.classes.dto.CursoImportadoDTO;
 import br.com.code_squad.classes.model.importacao.InfoCurso;
 import br.com.code_squad.classes.model.importacao.concluintes.quantidades.*;
 import br.com.code_squad.classes.model.importacao.matriculas.quantidades.*;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -46,12 +48,17 @@ public class LeitorXlsx {
             DataFormatter formatter = new DataFormatter();
 
             Sheet sheet = workbook.getSheetAt(0);
+            Character delimitadorCsv = detectarDelimitadorCsv(sheet.getRow(0), formatter);
 
             for (Row row : sheet) {
                 if (row.getRowNum() == 0) {
                     continue;
                 }
+                if (linhaVazia(row, formatter)) {
+                    continue;
+                }
 
+                normalizarLinha(row, delimitadorCsv, formatter);
                 validarDadosNumericos(row, formatter);
                 CursoImportadoDTO curso = new CursoImportadoDTO();
 
@@ -186,7 +193,7 @@ public class LeitorXlsx {
     private void validarDadosNumericos(Row row, DataFormatter formatter) {
         for (int coluna : COLUNAS_NUMERICAS) {
             try {
-                Integer.parseInt(formatter.formatCellValue(row.getCell(coluna)));
+                Integer.parseInt(formatter.formatCellValue(row.getCell(coluna)).trim());
             } catch (NumberFormatException e) {
                 String enderecoCelula = CellReference.convertNumToColString(coluna) + (row.getRowNum() + 1);
                 throw new IllegalArgumentException(
@@ -194,5 +201,103 @@ public class LeitorXlsx {
                 );
             }
         }
+    }
+
+    private Character detectarDelimitadorCsv(Row cabecalho, DataFormatter formatter) {
+        if (cabecalho == null || cabecalho.getLastCellNum() > 1 || cabecalho.getCell(0) == null) {
+            return null;
+        }
+
+        String conteudo = formatter.formatCellValue(cabecalho.getCell(0));
+        int virgulas = contarDelimitadores(conteudo, ',');
+        int pontosEVirgulas = contarDelimitadores(conteudo, ';');
+        if (virgulas == 0 && pontosEVirgulas == 0) {
+            return null;
+        }
+        return pontosEVirgulas > virgulas ? ';' : ',';
+    }
+
+    private int contarDelimitadores(String conteudo, char delimitador) {
+        int quantidade = 0;
+        boolean entreAspas = false;
+        for (int i = 0; i < conteudo.length(); i++) {
+            char caractere = conteudo.charAt(i);
+            if (caractere == '"') {
+                if (entreAspas && i + 1 < conteudo.length() && conteudo.charAt(i + 1) == '"') {
+                    i++;
+                } else {
+                    entreAspas = !entreAspas;
+                }
+            } else if (caractere == delimitador && !entreAspas) {
+                quantidade++;
+            }
+        }
+        return quantidade;
+    }
+
+    private void normalizarLinha(Row row, Character delimitadorCsv, DataFormatter formatter) {
+        if (delimitadorCsv != null && row.getLastCellNum() <= 1) {
+            String conteudo = formatter.formatCellValue(row.getCell(0));
+            List<String> campos = separarLinhaCsv(conteudo, delimitadorCsv);
+            for (int coluna = 0; coluna < campos.size(); coluna++) {
+                Cell celula = row.getCell(coluna);
+                if (celula == null) {
+                    row.createCell(coluna).setCellValue(campos.get(coluna));
+                } else {
+                    celula.setCellValue(campos.get(coluna));
+                }
+            }
+        }
+
+        for (int coluna : COLUNAS_NUMERICAS) {
+            Cell celula = row.getCell(coluna);
+            if (celula == null) {
+                row.createCell(coluna).setCellValue("0");
+            } else if (formatter.formatCellValue(celula).isBlank()) {
+                celula.setCellValue("0");
+            } else if (celula.getCellType() == CellType.NUMERIC) {
+                double valor = celula.getNumericCellValue();
+                if (Double.isFinite(valor) && valor == Math.rint(valor)
+                        && valor >= Integer.MIN_VALUE && valor <= Integer.MAX_VALUE) {
+                    celula.setCellValue(Integer.toString((int) valor));
+                }
+            } else if (celula.getCellType() == CellType.STRING) {
+                celula.setCellValue(formatter.formatCellValue(celula).trim());
+            }
+        }
+    }
+
+    private boolean linhaVazia(Row row, DataFormatter formatter) {
+        for (Cell celula : row) {
+            if (!formatter.formatCellValue(celula).isBlank()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private List<String> separarLinhaCsv(String linha, char delimitador) {
+        List<String> campos = new ArrayList<>();
+        StringBuilder campo = new StringBuilder();
+        boolean entreAspas = false;
+
+        for (int i = 0; i < linha.length(); i++) {
+            char caractere = linha.charAt(i);
+            if (caractere == '"') {
+                if (entreAspas && i + 1 < linha.length() && linha.charAt(i + 1) == '"') {
+                    campo.append('"');
+                    i++;
+                } else {
+                    entreAspas = !entreAspas;
+                }
+            } else if (caractere == delimitador && !entreAspas) {
+                campos.add(campo.toString());
+                campo.setLength(0);
+            } else {
+                campo.append(caractere);
+            }
+        }
+        campos.add(campo.toString());
+        return campos;
     }
 }

@@ -25,10 +25,15 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class Main {
 
     private static final Logger LOGGER = LogManager.getLogger(Main.class);
+    private static final Pattern CHAVE_ANTIGA =
+            Pattern.compile("^importacao-(\\d+)\\.xlsx$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NOME_COM_ID = Pattern.compile("^(\\d+)-(.+)$");
 
     public static void main(String[] args) {
         boolean sucesso;
@@ -122,7 +127,8 @@ public class Main {
                 ImportacaoService service = criarServicoImportacao(conexao);
                 for (S3Object objeto : objetos) {
                     String chave = objeto.key();
-                    String nomeArquivo = nomeArquivo(chave);
+                    ChaveImportacao chaveImportacao = analisarChave(chave);
+                    String nomeArquivo = chaveImportacao.nomeArquivo();
                     ImportacaoLogService.ContextoImportacao contexto = logs.novaImportacao(nomeArquivo);
                     Importacao importacao = null;
                     boolean importacaoConfirmada = false;
@@ -160,8 +166,10 @@ public class Main {
                             validarCursos(cursos);
 
                             verificarConexaoBanco(conexao, contexto);
-                            int idUsuario = buscarPrimeiroUsuario(conexao);
-                            importacao = criarImportacao(chave, idUsuario);
+                            int idUsuario = chaveImportacao.fkInstituicao() == null
+                                    ? buscarPrimeiroUsuario(conexao)
+                                    : buscarUsuarioDaInstituicao(conexao, chaveImportacao.fkInstituicao());
+                            importacao = criarImportacao(nomeArquivo, idUsuario);
                             importarCursos(service, importacao, cursos, contexto);
                             importacaoConfirmada = true;
                             clienteS3.renomearObjetoComoAdicionado(chave);
@@ -266,6 +274,20 @@ public class Main {
         return idUsuario;
     }
 
+    private static int buscarUsuarioDaInstituicao(ConexaoMySql conexao, int idInstituicao) {
+        Integer idUsuario = conexao.getJdbcTemplate().query(
+                "SELECT idUsuario FROM usuario WHERE fkInstituicao = ? ORDER BY idUsuario LIMIT 1",
+                resultado -> resultado.next() ? resultado.getInt("idUsuario") : null,
+                idInstituicao
+        );
+        if (idUsuario == null) {
+            throw new IllegalStateException(
+                    "Não há usuários cadastrados para a instituição " + idInstituicao + "."
+            );
+        }
+        return idUsuario;
+    }
+
     private static void verificarConexaoBanco(
             ConexaoMySql conexao,
             ImportacaoLogService.ContextoImportacao contexto
@@ -342,8 +364,40 @@ public class Main {
         return causa.getClass().getSimpleName();
     }
 
-    private static String nomeArquivo(String chave) {
-        int separador = chave.lastIndexOf('/');
-        return separador >= 0 ? chave.substring(separador + 1) : chave;
+    private static ChaveImportacao analisarChave(String chave) {
+        String[] segmentos = chave.split("/", -1);
+        String nomeArquivo = segmentos[segmentos.length - 1];
+        Integer fkInstituicao = inteiroOuNulo(segmentos[0]);
+        Integer idImportacao = null;
+
+        if (segmentos.length == 2) {
+            Matcher chaveAntiga = CHAVE_ANTIGA.matcher(segmentos[1]);
+            if (chaveAntiga.matches()) {
+                idImportacao = inteiroOuNulo(chaveAntiga.group(1));
+            } else {
+                Matcher nomeComId = NOME_COM_ID.matcher(segmentos[1]);
+                if (nomeComId.matches()) {
+                    idImportacao = inteiroOuNulo(nomeComId.group(1));
+                    if (idImportacao != null) {
+                        nomeArquivo = nomeComId.group(2);
+                    }
+                }
+            }
+        } else if (segmentos.length >= 3) {
+            idImportacao = inteiroOuNulo(segmentos[1]);
+        }
+
+        return new ChaveImportacao(fkInstituicao, idImportacao, nomeArquivo);
+    }
+
+    private static Integer inteiroOuNulo(String valor) {
+        try {
+            return Integer.valueOf(valor);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private record ChaveImportacao(Integer fkInstituicao, Integer idImportacao, String nomeArquivo) {
     }
 }
