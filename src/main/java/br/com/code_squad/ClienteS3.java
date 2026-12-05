@@ -1,30 +1,33 @@
 package br.com.code_squad;
 
-import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
-import software.amazon.awssdk.core.ResponseInputStream;
-import software.amazon.awssdk.core.sync.RequestBody;
+import java.util.Map;
+import java.util.List;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.HashMap;
+import java.util.Objects;
+import java.time.LocalDate;
+import java.nio.charset.StandardCharsets;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import software.amazon.awssdk.core.sync.RequestBody;
+import com.fasterxml.jackson.core.type.TypeReference;
+import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.services.s3.model.S3Object;
+import software.amazon.awssdk.services.s3.model.S3Exception;
+import br.com.code_squad.classes.service.ImportacaoResultado;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
-import software.amazon.awssdk.services.s3.model.S3Exception;
-import software.amazon.awssdk.services.s3.model.S3Object;
-import br.com.code_squad.classes.service.ImportacaoResultado;
-import java.time.LocalDate;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 
 public class ClienteS3 implements AutoCloseable {
-
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private static final String TIPO_XLSX =
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -227,6 +230,103 @@ public class ClienteS3 implements AutoCloseable {
             RequestBody.fromString(json.toString())
     );
 }
+
+    public void registrarStatus(String idStatus, String etapa, String status, String detalhe) {
+    String chave = "Registros/status/registro-" + idStatus + ".json";
+
+    Map<String, Object> registro = lerStatus(chave);
+
+    registro.putIfAbsent("id", idStatus);
+    registro.putIfAbsent("arquivo", "");
+    registro.putIfAbsent("conversao", "");
+    registro.putIfAbsent("importacao", "");
+    registro.putIfAbsent("tentativas", 0);
+
+    switch (etapa) {
+        case "ARQUIVO" ->
+                registro.put("arquivo", detalhe);
+
+        case "XLSX" -> {
+            registro.put("conversao", status.equals("OK") ? "✓" : "X");
+
+            if (status.equals("ERRO")) {
+                int tentativas = ((Number) registro.get("tentativas")).intValue();
+                registro.put("tentativas", tentativas + 1);
+            }
+        }
+
+        case "IMPORTACAO" ->
+                registro.put("importacao", status.equals("OK") ? "✓" : "X");
+    }
+
+    StringBuilder json = new StringBuilder("{\n");
+    int contador = 0;
+
+    for (Map.Entry<String, Object> entrada : registro.entrySet()) {
+        if (contador++ > 0) {
+            json.append(",\n");
+        }
+
+        json.append("  \"").append(entrada.getKey()).append("\": ");
+
+        Object valor = entrada.getValue();
+
+        if (valor instanceof Number) {
+            json.append(valor);
+        } else {
+            json.append("\"")
+                    .append(valor.toString().replace("\\", "\\\\").replace("\"", "\\\""))
+                    .append("\"");
+        }
+    }
+
+    json.append("\n}");
+
+    s3.putObject(
+            PutObjectRequest.builder()
+                    .bucket(bucketLimpo)
+                    .key(chave)
+                    .contentType("application/json")
+                    .build(),
+            RequestBody.fromString(json.toString(), StandardCharsets.UTF_8)
+    );
+}
+
+    private Map<String, Object> lerStatus(String chave) {
+        try {
+            String conteudo = s3.getObjectAsBytes(GetObjectRequest.builder()
+                    .bucket(bucketLimpo)
+                    .key(chave)
+                    .build()).asUtf8String();
+
+            return objectMapper.readValue(
+                    conteudo,
+                    new TypeReference<Map<String, Object>>() {}
+            );
+
+        } catch (S3Exception e) {
+            if (e.statusCode() == 404) {
+                return new HashMap<>();
+            }
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(
+                    "Não foi possível ler o registro de status no S3.", e
+            );
+        }
+    }
+
+    public int contarErros(String idStatus, String etapa) {
+        Map<String, Object> registro = lerStatus(
+                "Registros/status/registro-" + idStatus + ".json"
+        );
+
+        if (etapa.equals("XLSX")) {
+            return ((Number) registro.getOrDefault("tentativas", 0)).intValue();
+        }
+
+        return 0;
+    }
 
     public void apagarDoBucketDeEntrada(String chave) {
         s3.deleteObject(DeleteObjectRequest.builder()
