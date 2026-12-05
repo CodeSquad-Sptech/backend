@@ -18,6 +18,8 @@ import software.amazon.awssdk.services.s3.model.S3Object;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -29,6 +31,8 @@ import java.util.Map;
 public class Main {
 
     private static final Logger LOGGER = LogManager.getLogger(Main.class);
+    private static final PrintStream OUTPUT =
+            new PrintStream(System.out, true, StandardCharsets.UTF_8);
 
     public static void main(String[] args) {
         StatusLogger statusLogger = new StatusLogger();
@@ -42,7 +46,6 @@ public class Main {
     }
 
     private static boolean processarArquivoLocal(String[] args, StatusLogger statusLogger) {
-        DataHoraService dataHora = new DataHoraService();
         String nomeCompleto = args[0];
         String nomeArquivo = Path.of(nomeCompleto).getFileName().toString();
         String idStatus = "local-" + nomeSemExtensao(nomeArquivo).replaceAll("[^A-Za-z0-9._-]", "_");
@@ -65,12 +68,10 @@ public class Main {
             ImportacaoResultado resultado = criarServicoImportacao(conexao).importar(importacao, cursos);
             statusLogger.registrar(idStatus, "MYSQL", "OK",
                     resultado.quantidadePorTabela().get("info_curso") + " cursos importados");
-            LOGGER.info("{} | local | OK | {} cursos importados",
-                    dataHora.dataHoraAtual(), cursos.size());
+            OUTPUT.println(nomeArquivo + "  ✔");
             return true;
         } catch (Exception e) {
-            statusLogger.registrar(idStatus, "MYSQL", "ERRO", causaSegura(e));
-            LOGGER.error("{} | local | ERRO | {}", dataHora.dataHoraAtual(), causaSegura(e), e);
+            registrarErroMysql(statusLogger, idStatus, nomeArquivo, e);
             return false;
         } finally {
             if (conexao != null) {
@@ -102,14 +103,16 @@ public class Main {
                         metadados = clienteS3.obterMetadados(chave);
                     } catch (RuntimeException e) {
                         String idStatusSemMetadados = "arquivo-" + nomeSemExtensao(chave);
-                        statusLogger.registrar(idStatusSemMetadados, "MYSQL", "ERRO", causaSegura(e));
-                        LOGGER.error("{} | {} | ERRO | {}", new DataHoraService().dataHoraAtual(),
-                                chave, causaSegura(e), e);
+                        registrarErroMysql(statusLogger, idStatusSemMetadados, chave, e);
                         houveFalha = true;
                         continue;
                     }
 
                     String idStatus = calcularIdStatus(chave, metadados);
+                    String nomeOriginal = metadados.get("nomeoriginal");
+                    String nomeArquivo = nomeOriginal == null || nomeOriginal.isBlank()
+                            ? chave
+                            : nomeOriginal;
                     if (statusLogger.contarErros(idStatus, "MYSQL") >= 3) {
                         continue;
                     }
@@ -119,12 +122,9 @@ public class Main {
                             clienteS3.moverParaBucketLimpo(chave);
                             statusLogger.registrar(idStatus, "LIMPO", "OK",
                                     "movido para o bucket de saida");
-                            LOGGER.info("{} | {} | OK | movido para o bucket de saida",
-                                    new DataHoraService().dataHoraAtual(), chave);
+                            OUTPUT.println(nomeArquivo + "  ✔");
                         } catch (RuntimeException e) {
                             statusLogger.registrar(idStatus, "LIMPO", "ERRO", causaSegura(e));
-                            LOGGER.error("{} | {} | ERRO | move para bucket limpo falhou: {}",
-                                    new DataHoraService().dataHoraAtual(), chave, causaSegura(e), e);
                             houveFalha = true;
                         }
                         continue;
@@ -137,14 +137,10 @@ public class Main {
                                 clienteS3.apagarDoBucketDeEntrada(chave);
                                 statusLogger.registrar(idStatus, "MYSQL", "ERRO",
                                         "importacao excluida antes do processamento");
-                                LOGGER.info("{} | {} | ERRO | importacao excluida antes do processamento",
-                                        new DataHoraService().dataHoraAtual(), chave);
                                 continue;
                             }
                         } catch (RuntimeException e) {
-                            statusLogger.registrar(idStatus, "MYSQL", "ERRO", causaSegura(e));
-                            LOGGER.error("{} | {} | ERRO | {}", new DataHoraService().dataHoraAtual(),
-                                    chave, causaSegura(e), e);
+                            registrarErroMysql(statusLogger, idStatus, nomeArquivo, e);
                             houveFalha = true;
                             continue;
                         }
@@ -162,10 +158,6 @@ public class Main {
                                 new LeitorXlsx().extrairCursos(arquivoTemporario);
                         validarCursos(cursos);
 
-                        String nomeOriginal = metadados.get("nomeoriginal");
-                        String nomeArquivo = nomeOriginal == null || nomeOriginal.isBlank()
-                                ? chave
-                                : nomeOriginal;
                         Importacao importacao;
                         if (idImportacao != null) {
                             importacao = new Importacao(
@@ -193,20 +185,13 @@ public class Main {
                             clienteS3.moverParaBucketLimpo(chave);
                             statusLogger.registrar(idStatus, "LIMPO", "OK",
                                     "movido para o bucket de saida");
-                            LOGGER.info("{} | {} | OK | {} cursos importados",
-                                    new DataHoraService().dataHoraAtual(),
-                                    chave,
-                                    cursos.size());
+                            OUTPUT.println(nomeArquivo + "  ✔");
                         } catch (RuntimeException e) {
                             statusLogger.registrar(idStatus, "LIMPO", "ERRO", causaSegura(e));
-                            LOGGER.error("{} | {} | ERRO | move para bucket limpo falhou: {}",
-                                    new DataHoraService().dataHoraAtual(), chave, causaSegura(e), e);
                             houveFalha = true;
                         }
                     } catch (Exception e) {
-                        statusLogger.registrar(idStatus, "MYSQL", "ERRO", causaSegura(e));
-                        LOGGER.error("{} | {} | ERRO | {}", new DataHoraService().dataHoraAtual(),
-                                chave, causaSegura(e), e);
+                        registrarErroMysql(statusLogger, idStatus, nomeArquivo, e);
                         houveFalha = true;
                     } finally {
                         if (arquivoTemporario != null) {
@@ -227,6 +212,17 @@ public class Main {
             LOGGER.error("{} | S3 | ERRO | {}", new DataHoraService().dataHoraAtual(),
                     causaSegura(e), e);
             return false;
+        }
+    }
+
+    private static void registrarErroMysql(
+            StatusLogger statusLogger,
+            String idStatus,
+            String nomeArquivo,
+            Throwable erro) {
+        statusLogger.registrar(idStatus, "MYSQL", "ERRO", causaSegura(erro));
+        if (statusLogger.contarErros(idStatus, "MYSQL") == 3) {
+            OUTPUT.println(nomeArquivo + "  ✘ mysql");
         }
     }
 
