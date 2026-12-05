@@ -14,7 +14,8 @@ import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.S3Object;
-
+import br.com.code_squad.classes.service.ImportacaoResultado;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -180,6 +181,52 @@ public class ClienteS3 implements AutoCloseable {
                 normalizados.put(chaveMetadata.toLowerCase(Locale.ROOT), valor));
         return normalizados;
     }
+
+    public void gravarResultadoImportacao(ImportacaoResultado resultado) {
+    StringBuilder json = new StringBuilder();
+
+    json.append("{\n")
+            .append("  \"idImportacao\": ")
+            .append(resultado.idImportacao())
+            .append(",\n")
+            .append("  \"data\": \"")
+            .append(LocalDate.now())
+            .append("\",\n")
+            .append("  \"quantidadePorTabela\": {\n");
+
+    int contador = 0;
+    int total = resultado.quantidadePorTabela().size();
+
+    for (Map.Entry<String, Integer> entrada :
+            resultado.quantidadePorTabela().entrySet()) {
+
+        json.append("    \"")
+                .append(entrada.getKey())
+                .append("\": ")
+                .append(entrada.getValue());
+
+        if (++contador < total) {
+            json.append(",");
+        }
+
+        json.append("\n");
+    }
+
+    json.append("  }\n")
+            .append("}");
+
+    String chave = "Registros/dados_importados/importacao-"
+            + resultado.idImportacao() + ".json";
+
+    s3.putObject(
+            PutObjectRequest.builder()
+                    .bucket(bucketLimpo)
+                    .key(chave)
+                    .contentType("application/json")
+                    .build(),
+            RequestBody.fromString(json.toString())
+    );
+}
 
     public void apagarDoBucketDeEntrada(String chave) {
         s3.deleteObject(DeleteObjectRequest.builder()

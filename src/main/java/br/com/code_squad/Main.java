@@ -15,7 +15,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import software.amazon.awssdk.services.s3.model.S3Object;
-
+import java.time.LocalDate;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
@@ -52,7 +52,7 @@ public class Main {
         ConexaoMySql conexao = null;
 
         try {
-            List<CursoImportadoDTO> cursos = new LeitorXlsx().extrairCursos(nomeCompleto);
+            List<CursoImportadoDTO> cursos = new LeituraDados().extrairCursos(nomeCompleto);
             validarCursos(cursos);
 
             conexao = new ConexaoMySql();
@@ -155,7 +155,7 @@ public class Main {
                         }
 
                         List<CursoImportadoDTO> cursos =
-                                new LeitorXlsx().extrairCursos(arquivoTemporario);
+                                new LeituraDados().extrairCursos(arquivoTemporario);
                         validarCursos(cursos);
 
                         Importacao importacao;
@@ -178,8 +178,12 @@ public class Main {
 
                         ImportacaoResultado resultado =
                                 service.importar(importacao, cursos);
+
+                                clienteS3.gravarResultadoImportacao(resultado);
+
                         statusLogger.registrar(idStatus, "MYSQL", "OK",
                                 resultado.quantidadePorTabela().get("info_curso") + " cursos importados");
+                                
                         OUTPUT.println("[OK] Importação concluída: " + nomeArquivo);
 
                         try {
