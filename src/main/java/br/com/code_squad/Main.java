@@ -1,21 +1,5 @@
 package br.com.code_squad;
 
-import br.com.code_squad.classes.dto.CursoImportadoDTO;
-import br.com.code_squad.classes.model.importacao.Importacao;
-import br.com.code_squad.classes.repository.importacao.ImportacaoRepository;
-import br.com.code_squad.classes.repository.importacao.InfoCursoRepository;
-import br.com.code_squad.classes.repository.importacao.concluintes.InfoConcluintesRepository;
-import br.com.code_squad.classes.repository.importacao.concluintes.quantidades.*;
-import br.com.code_squad.classes.repository.importacao.matriculas.InfoMatriculaRepository;
-import br.com.code_squad.classes.repository.importacao.matriculas.quantidades.*;
-import br.com.code_squad.classes.service.DataHoraService;
-import br.com.code_squad.classes.service.ImportacaoResultado;
-import br.com.code_squad.classes.service.ImportacaoService;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import software.amazon.awssdk.services.s3.model.S3Object;
-import java.time.LocalDate;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
@@ -27,6 +11,32 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+
+import br.com.code_squad.classes.dto.CursoImportadoDTO;
+import br.com.code_squad.classes.model.importacao.Importacao;
+import br.com.code_squad.classes.repository.importacao.ImportacaoRepository;
+import br.com.code_squad.classes.repository.importacao.InfoCursoRepository;
+import br.com.code_squad.classes.repository.importacao.concluintes.InfoConcluintesRepository;
+import br.com.code_squad.classes.repository.importacao.concluintes.quantidades.QuantidadeConcluintesIdadeRepository;
+import br.com.code_squad.classes.repository.importacao.concluintes.quantidades.QuantidadeConcluintesOutrosRepository;
+import br.com.code_squad.classes.repository.importacao.concluintes.quantidades.QuantidadeConcluintesRacaRepository;
+import br.com.code_squad.classes.repository.importacao.concluintes.quantidades.QuantidadeConcluintesRedeRepository;
+import br.com.code_squad.classes.repository.importacao.concluintes.quantidades.QuantidadeConcluintesSexoRepository;
+import br.com.code_squad.classes.repository.importacao.concluintes.quantidades.QuantidadeConcluintesTurnoRepository;
+import br.com.code_squad.classes.repository.importacao.matriculas.InfoMatriculaRepository;
+import br.com.code_squad.classes.repository.importacao.matriculas.quantidades.QuantidadeMatriculasIdadeRepository;
+import br.com.code_squad.classes.repository.importacao.matriculas.quantidades.QuantidadeMatriculasOutrosRepository;
+import br.com.code_squad.classes.repository.importacao.matriculas.quantidades.QuantidadeMatriculasRacaRepository;
+import br.com.code_squad.classes.repository.importacao.matriculas.quantidades.QuantidadeMatriculasRedeRepository;
+import br.com.code_squad.classes.repository.importacao.matriculas.quantidades.QuantidadeMatriculasSexoRepository;
+import br.com.code_squad.classes.repository.importacao.matriculas.quantidades.QuantidadeMatriculasTurnoRepository;
+import br.com.code_squad.classes.service.ImportacaoResultado;
+import br.com.code_squad.classes.service.ImportacaoService;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 public class Main {
 
@@ -179,7 +189,7 @@ public class Main {
                         ImportacaoResultado resultado =
                                 service.importar(importacao, cursos);
 
-                                clienteS3.gravarResultadoImportacao(resultado);
+                        clienteS3.gravarResultadoImportacao(resultado);
 
                         statusLogger.registrar(idStatus, "MYSQL", "OK",
                                 resultado.quantidadePorTabela().get("info_curso") + " cursos importados");
