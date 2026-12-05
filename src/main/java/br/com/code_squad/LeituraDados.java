@@ -13,6 +13,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,14 +27,20 @@ public class LeituraDados {
     }
 
     public List<CursoImportadoDTO> extrairCursos(String nomeArquivo) {
+        try (InputStream in = new FileInputStream(nomeArquivo)) {
+            return extrairCursos(in, nomeArquivo);
+        } catch (IOException e) {
+            System.err.println(time.horaAtual() + " | ERROR | Erro ao ler o arquivo " + nomeArquivo + ": " + e.getMessage() + " | Evolua");
+            return null;
+        }
+    }
+
+    public List<CursoImportadoDTO> extrairCursos(InputStream arquivo, String nomeArquivo) {
         List<CursoImportadoDTO> cursosExtraidos = new ArrayList<>();
 
         System.out.println(time.horaAtual() + " | INFO | Tentando abrir o arquivo: " + nomeArquivo + " | Evolua");
 
-        try (
-                InputStream arquivo = new FileInputStream(nomeArquivo);
-                Workbook workbook = new XSSFWorkbook(arquivo)
-        ) {
+        try (Workbook workbook = new XSSFWorkbook(arquivo)) {
             System.out.println(time.horaAtual() + " | INFO | Iniciando leitura do arquivo: " + nomeArquivo + " | Evolua");
 
             Sheet sheet = workbook.getSheetAt(0);
