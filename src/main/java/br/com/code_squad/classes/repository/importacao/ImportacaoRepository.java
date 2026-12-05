@@ -49,4 +49,13 @@ public class ImportacaoRepository {
 
         return importacao.getIdImportacao();
     }
+
+    public boolean existe(int idImportacao) {
+        Integer quantidade = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM importacao WHERE idImportacao = ?",
+                Integer.class,
+                idImportacao
+        );
+        return quantidade != null && quantidade > 0;
+    }
 }

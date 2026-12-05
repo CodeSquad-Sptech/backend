@@ -12,8 +12,10 @@ import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.S3Object;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class ClienteS3 implements AutoCloseable {
 
@@ -22,8 +24,8 @@ public class ClienteS3 implements AutoCloseable {
     private final S3Client s3;
 
     public ClienteS3() {
-        this.bucketSujo = bucketObrigatorio("S3_BUCKET_SUJO");
-        this.bucketLimpo = bucketObrigatorio("S3_BUCKET_LIMPO");
+        this.bucketSujo = bucketSujo();
+        this.bucketLimpo = bucketLimpo();
         String regiaoConfigurada = System.getenv("AWS_REGION");
         Region regiao = regiaoConfigurada == null || regiaoConfigurada.isBlank()
                 ? Region.US_EAST_1
@@ -52,23 +54,19 @@ public class ClienteS3 implements AutoCloseable {
                 .build());
     }
 
-    public int obterFkUsuario(String chave) {
-        String idUsuario = s3.headObject(HeadObjectRequest.builder()
+    public Map<String, String> obterMetadados(String chave) {
+        Map<String, String> metadados = s3.headObject(HeadObjectRequest.builder()
                         .bucket(bucketSujo)
                         .key(chave)
                         .build())
-                .metadata()
-                .get("idusuario");
-        if (idUsuario == null) {
-            return 1;
+                .metadata();
+        if (metadados == null || metadados.isEmpty()) {
+            return Map.of();
         }
-        try {
-            return Integer.parseInt(idUsuario);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(
-                    "O metadado S3 \"idusuario\" deve conter um número inteiro.", e
-            );
-        }
+        Map<String, String> normalizado = new HashMap<>();
+        metadados.forEach((chaveMetadata, valor) ->
+                normalizado.put(chaveMetadata.toLowerCase(Locale.ROOT), valor));
+        return normalizado;
     }
 
     public void moverParaBucketLimpo(String chave) {
@@ -84,12 +82,39 @@ public class ClienteS3 implements AutoCloseable {
                 .build());
     }
 
-    private static String bucketObrigatorio(String variavel) {
-        String bucket = System.getenv(variavel);
+    public void apagarDoBucketDeEntrada(String chave) {
+        s3.deleteObject(DeleteObjectRequest.builder()
+                .bucket(bucketSujo)
+                .key(chave)
+                .build());
+    }
+
+    private static String bucketSujo() {
+        String bucket = System.getenv("S3_BUCKET_SUJO");
         if (bucket == null || bucket.isBlank()) {
-            throw new IllegalStateException("A variável de ambiente " + variavel + " é obrigatória.");
+            bucket = System.getenv("BUCKET_SUJO");
         }
+        validarBuckets(bucket, false);
         return bucket;
+    }
+
+    private static String bucketLimpo() {
+        String bucket = System.getenv("S3_BUCKET_LIMPO");
+        if (bucket == null || bucket.isBlank()) {
+            bucket = System.getenv("BUCKET_LIMPO");
+        }
+        validarBuckets(bucket, true);
+        return bucket;
+    }
+
+    private static void validarBuckets(String bucket, boolean limpo) {
+        if (bucket == null || bucket.isBlank()) {
+            throw new IllegalStateException(
+                    limpo
+                            ? "Configure S3_BUCKET_LIMPO ou BUCKET_LIMPO."
+                            : "Configure S3_BUCKET_SUJO ou BUCKET_SUJO."
+            );
+        }
     }
 
     @Override

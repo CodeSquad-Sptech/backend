@@ -9,15 +9,15 @@ import br.com.code_squad.classes.repository.importacao.concluintes.quantidades.*
 import br.com.code_squad.classes.repository.importacao.matriculas.InfoMatriculaRepository;
 import br.com.code_squad.classes.repository.importacao.matriculas.quantidades.*;
 import br.com.code_squad.classes.service.DataHoraService;
-import br.com.code_squad.classes.service.ImportacaoService;
 import br.com.code_squad.classes.service.ImportacaoResultado;
+import br.com.code_squad.classes.service.ImportacaoService;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import software.amazon.awssdk.services.s3.model.S3Object;
 
-import java.io.InputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -31,259 +31,215 @@ public class Main {
     private static final Logger LOGGER = LogManager.getLogger(Main.class);
 
     public static void main(String[] args) {
-        boolean sucesso;
-        try (ImportacaoLogService logs = new ImportacaoLogService()) {
-            sucesso = args.length == 0
-                    ? processarBucket(logs)
-                    : processarArquivoLocal(args, logs);
-        } catch (RuntimeException e) {
-            LOGGER.error("Falha ao iniciar ou finalizar o processamento.", e);
-            sucesso = false;
-        }
+        StatusLogger statusLogger = new StatusLogger();
+        boolean sucesso = args.length == 0
+                ? processarBucket(statusLogger)
+                : processarArquivoLocal(args, statusLogger);
 
         if (!sucesso) {
             System.exit(1);
         }
     }
 
-    private static boolean processarArquivoLocal(String[] args, ImportacaoLogService logs) {
+    private static boolean processarArquivoLocal(String[] args, StatusLogger statusLogger) {
         DataHoraService dataHora = new DataHoraService();
-        String nome = args[0];
-        String nomeArquivo = Path.of(nome).getFileName().toString();
-        ImportacaoLogService.ContextoImportacao contexto = logs.novaImportacao(nomeArquivo);
+        String nomeCompleto = args[0];
+        String nomeArquivo = Path.of(nomeCompleto).getFileName().toString();
+        String idStatus = "local-" + nomeSemExtensao(nomeArquivo).replaceAll("[^A-Za-z0-9._-]", "_");
         ConexaoMySql conexao = null;
-        Importacao importacao = null;
 
         try {
-            Path arquivo = Path.of(nome);
-            contexto.registrar("ARQUIVO_LOCAL", "LOCALIZADO", "Arquivo local identificado.", null);
-            contexto.registrar("LEITURA_XLSX", "INICIADO", "Início da leitura do arquivo XLSX.", null);
-            List<CursoImportadoDTO> cursos;
-            try {
-                cursos = new LeitorXlsx().extrairCursos(arquivo);
-            } catch (RuntimeException e) {
-                contexto.registrar("LEITURA_XLSX", "ERRO",
-                        "Falha ao ler o arquivo XLSX: " + causaSegura(e), null);
-                throw e;
-            }
-            contexto.registrar("LEITURA_XLSX", "CONCLUIDO", "Leitura do arquivo XLSX concluída.",
-                    cursos.size());
-            contexto.registrar("CURSOS", "IDENTIFICADOS", "Cursos encontrados no arquivo.", cursos.size());
+            List<CursoImportadoDTO> cursos = new LeitorXlsx().extrairCursos(nomeCompleto);
             validarCursos(cursos);
 
             conexao = new ConexaoMySql();
-            verificarConexaoBanco(conexao, contexto);
             int idUsuario = args.length > 1
                     ? Integer.parseInt(args[1])
                     : buscarPrimeiroUsuario(conexao);
-            ImportacaoService service = criarServicoImportacao(conexao);
-            importacao = criarImportacao(nomeArquivo, idUsuario);
-            importarCursos(service, importacao, cursos, contexto);
-            logInfo("Concluído: " + cursos.size() + " cursos", dataHora);
+            Importacao importacao = new Importacao(
+                    null,
+                    nomeArquivo,
+                    LocalDate.now().toString(),
+                    idUsuario
+            );
+            ImportacaoResultado resultado = criarServicoImportacao(conexao).importar(importacao, cursos);
+            statusLogger.registrar(idStatus, "MYSQL", "OK",
+                    resultado.quantidadePorTabela().get("info_curso") + " cursos importados");
+            LOGGER.info("{} | local | OK | {} cursos importados",
+                    dataHora.dataHoraAtual(), cursos.size());
             return true;
         } catch (Exception e) {
-            if (importacao != null) {
-                contexto.definirIdImportacao(importacao.getIdImportacao());
-            }
-            registrarFalhaImportacao(contexto, e, "Falha na importação do arquivo local.");
-            registrarErro(nome, e, dataHora);
+            statusLogger.registrar(idStatus, "MYSQL", "ERRO", causaSegura(e));
+            LOGGER.error("{} | local | ERRO | {}", dataHora.dataHoraAtual(), causaSegura(e), e);
             return false;
         } finally {
-            contexto.finalizar();
             if (conexao != null) {
-                fecharConexao(conexao, dataHora);
+                fecharConexao(conexao);
             }
         }
     }
 
-    private static boolean processarBucket(ImportacaoLogService logs) {
-        DataHoraService dataHora = new DataHoraService();
-        boolean falhaNaBusca = false;
-        logs.registrar("BUSCA_S3", "INICIADO", null, "Início da busca de arquivos XLSX no S3.", null);
+    private static boolean processarBucket(StatusLogger statusLogger) {
+        boolean houveFalha = false;
+
         try (ClienteS3 clienteS3 = new ClienteS3()) {
-            List<S3Object> objetos;
-            try {
-                objetos = clienteS3.listarPlanilhas();
-            } catch (RuntimeException e) {
-                falhaNaBusca = true;
-                logs.registrar("BUSCA_S3", "ERRO", null,
-                        "Falha ao localizar arquivos XLSX no S3: " + causaSegura(e), null);
-                throw e;
-            }
-            logs.registrar("BUSCA_S3", "CONCLUIDO", null,
-                    "Busca de arquivos XLSX no S3 concluída.", objetos.size());
+            List<S3Object> objetos = clienteS3.listarPlanilhas();
             if (objetos.isEmpty()) {
                 return true;
             }
 
             ConexaoMySql conexao = new ConexaoMySql();
-            int importacoesConcluidas = 0;
             try {
+                ImportacaoRepository importacaoRepository = new ImportacaoRepository(
+                        conexao.getJdbcTemplate()
+                );
                 ImportacaoService service = criarServicoImportacao(conexao);
+
                 for (S3Object objeto : objetos) {
                     String chave = objeto.key();
-                    String nomeArquivo = chave;
-                    ImportacaoLogService.ContextoImportacao contexto = logs.novaImportacao(nomeArquivo);
-                    Importacao importacao = null;
-                    boolean importacaoConfirmada = false;
+                    Map<String, String> metadados = Map.of();
                     try {
-                        contexto.registrar("ARQUIVO_S3", "LOCALIZADO",
-                                "Arquivo localizado no S3. Chave: " + chave, null);
-                        logInfo("Importando: " + chave, dataHora);
-                        contexto.registrar("DOWNLOAD_S3", "INICIADO",
-                                "Início do download do objeto: " + chave, null);
-                        Path arquivoTemporario = Files.createTempFile("evolua-importacao-", ".xlsx");
-                        try {
-                            try (InputStream arquivo = clienteS3.abrirObjeto(chave)) {
-                                Files.copy(arquivo, arquivoTemporario, StandardCopyOption.REPLACE_EXISTING);
-                            } catch (Exception e) {
-                                contexto.registrar("DOWNLOAD_S3", "ERRO",
-                                        "Falha ao baixar o objeto do S3: " + causaSegura(e), null);
-                                throw e;
-                            }
-                            contexto.registrar("DOWNLOAD_S3", "CONCLUIDO",
-                                    "Download do arquivo concluído.", null);
-                            contexto.registrar("LEITURA_XLSX", "INICIADO",
-                                    "Início da leitura do arquivo XLSX.", null);
-                            List<CursoImportadoDTO> cursos;
-                            try {
-                                cursos = new LeitorXlsx().extrairCursos(arquivoTemporario);
-                            } catch (RuntimeException e) {
-                                contexto.registrar("LEITURA_XLSX", "ERRO",
-                                        "Falha ao ler o arquivo XLSX: " + causaSegura(e), null);
-                                throw e;
-                            }
-                            contexto.registrar("LEITURA_XLSX", "CONCLUIDO",
-                                    "Leitura do arquivo XLSX concluída.", cursos.size());
-                            contexto.registrar("CURSOS", "IDENTIFICADOS",
-                                    "Cursos encontrados no arquivo.", cursos.size());
-                            validarCursos(cursos);
+                        metadados = clienteS3.obterMetadados(chave);
+                    } catch (RuntimeException e) {
+                        String idStatusSemMetadados = "arquivo-" + nomeSemExtensao(chave);
+                        statusLogger.registrar(idStatusSemMetadados, "MYSQL", "ERRO", causaSegura(e));
+                        LOGGER.error("{} | {} | ERRO | {}", new DataHoraService().dataHoraAtual(),
+                                chave, causaSegura(e), e);
+                        houveFalha = true;
+                        continue;
+                    }
 
-                            verificarConexaoBanco(conexao, contexto);
-                            int idUsuario = clienteS3.obterFkUsuario(chave);
-                            importacao = criarImportacao(nomeArquivo, idUsuario);
-                            importarCursos(service, importacao, cursos, contexto);
-                            importacaoConfirmada = true;
+                    String idStatus = calcularIdStatus(chave, metadados);
+                    if (statusLogger.contarErros(idStatus, "MYSQL") >= 3) {
+                        continue;
+                    }
+
+                    if (statusLogger.etapaConcluida(idStatus, "MYSQL")) {
+                        try {
                             clienteS3.moverParaBucketLimpo(chave);
-                            logInfo("Concluído: " + cursos.size() + " cursos", dataHora);
-                            importacoesConcluidas++;
-                        } finally {
+                            statusLogger.registrar(idStatus, "LIMPO", "OK",
+                                    "movido para o bucket de saida");
+                            LOGGER.info("{} | {} | OK | movido para o bucket de saida",
+                                    new DataHoraService().dataHoraAtual(), chave);
+                        } catch (RuntimeException e) {
+                            statusLogger.registrar(idStatus, "LIMPO", "ERRO", causaSegura(e));
+                            LOGGER.error("{} | {} | ERRO | move para bucket limpo falhou: {}",
+                                    new DataHoraService().dataHoraAtual(), chave, causaSegura(e), e);
+                            houveFalha = true;
+                        }
+                        continue;
+                    }
+
+                    Integer idImportacao = idImportacaoNumerico(metadados);
+                    if (idImportacao != null) {
+                        try {
+                            if (!importacaoRepository.existe(idImportacao)) {
+                                clienteS3.apagarDoBucketDeEntrada(chave);
+                                statusLogger.registrar(idStatus, "MYSQL", "ERRO",
+                                        "importacao excluida antes do processamento");
+                                LOGGER.info("{} | {} | ERRO | importacao excluida antes do processamento",
+                                        new DataHoraService().dataHoraAtual(), chave);
+                                continue;
+                            }
+                        } catch (RuntimeException e) {
+                            statusLogger.registrar(idStatus, "MYSQL", "ERRO", causaSegura(e));
+                            LOGGER.error("{} | {} | ERRO | {}", new DataHoraService().dataHoraAtual(),
+                                    chave, causaSegura(e), e);
+                            houveFalha = true;
+                            continue;
+                        }
+                    }
+
+                    Path arquivoTemporario = null;
+                    try {
+                        arquivoTemporario = Files.createTempFile("evolua-importacao-", ".xlsx");
+                        try (InputStream arquivo = clienteS3.abrirObjeto(chave)) {
+                            Files.copy(arquivo, arquivoTemporario,
+                                    StandardCopyOption.REPLACE_EXISTING);
+                        }
+
+                        List<CursoImportadoDTO> cursos =
+                                new LeitorXlsx().extrairCursos(arquivoTemporario);
+                        validarCursos(cursos);
+
+                        String nomeOriginal = metadados.get("nomeoriginal");
+                        String nomeArquivo = nomeOriginal == null || nomeOriginal.isBlank()
+                                ? chave
+                                : nomeOriginal;
+                        Importacao importacao;
+                        if (idImportacao != null) {
+                            importacao = new Importacao(
+                                    idImportacao,
+                                    nomeArquivo,
+                                    LocalDate.now().toString(),
+                                    metadadoUsuario(metadados)
+                            );
+                        } else {
+                            int idUsuario = metadadoUsuario(metadados);
+                            importacao = new Importacao(
+                                    null,
+                                    nomeArquivo,
+                                    LocalDate.now().toString(),
+                                    idUsuario
+                            );
+                        }
+
+                        ImportacaoResultado resultado =
+                                service.importar(importacao, cursos);
+                        statusLogger.registrar(idStatus, "MYSQL", "OK",
+                                resultado.quantidadePorTabela().get("info_curso") + " cursos importados");
+
+                        try {
+                            clienteS3.moverParaBucketLimpo(chave);
+                            statusLogger.registrar(idStatus, "LIMPO", "OK",
+                                    "movido para o bucket de saida");
+                            LOGGER.info("{} | {} | OK | {} cursos importados",
+                                    new DataHoraService().dataHoraAtual(),
+                                    chave,
+                                    cursos.size());
+                        } catch (RuntimeException e) {
+                            statusLogger.registrar(idStatus, "LIMPO", "ERRO", causaSegura(e));
+                            LOGGER.error("{} | {} | ERRO | move para bucket limpo falhou: {}",
+                                    new DataHoraService().dataHoraAtual(), chave, causaSegura(e), e);
+                            houveFalha = true;
+                        }
+                    } catch (Exception e) {
+                        statusLogger.registrar(idStatus, "MYSQL", "ERRO", causaSegura(e));
+                        LOGGER.error("{} | {} | ERRO | {}", new DataHoraService().dataHoraAtual(),
+                                chave, causaSegura(e), e);
+                        houveFalha = true;
+                    } finally {
+                        if (arquivoTemporario != null) {
                             try {
                                 Files.deleteIfExists(arquivoTemporario);
                             } catch (IOException e) {
-                                LOGGER.error("Não foi possível remover o arquivo temporário de importação.", e);
+                                LOGGER.error("Não foi possível remover o arquivo temporário {}.",
+                                        arquivoTemporario, e);
                             }
                         }
-                    } catch (Exception e) {
-                        if (importacao != null) {
-                            contexto.definirIdImportacao(importacao.getIdImportacao());
-                        }
-                        if (importacaoConfirmada) {
-                            contexto.registrar("MARCAR_ARQUIVO_PROCESSADO", "ERRO",
-                                    "A importação foi confirmada no MySQL, mas não foi possível mover "
-                                            + "o arquivo para o bucket limpo: " + causaSegura(e), null);
-                        } else {
-                            registrarFalhaImportacao(contexto, e,
-                                    "Falha ao processar o arquivo localizado no S3.");
-                        }
-                        registrarErro(chave, e, dataHora);
-                    } finally {
-                        contexto.finalizar();
                     }
                 }
             } finally {
-                fecharConexao(conexao, dataHora);
+                fecharConexao(conexao);
             }
-            return importacoesConcluidas > 0;
-        } catch (Exception e) {
-            if (!falhaNaBusca) {
-                logs.registrar("PROCESSAMENTO_S3", "ERRO", null,
-                        "Falha no processamento dos arquivos do S3: " + causaSegura(e), null);
-            }
-            registrarErro("S3", e, dataHora);
+            return !houveFalha;
+        } catch (RuntimeException e) {
+            LOGGER.error("{} | S3 | ERRO | {}", new DataHoraService().dataHoraAtual(),
+                    causaSegura(e), e);
             return false;
         }
     }
 
     private static void validarCursos(List<CursoImportadoDTO> cursos) {
-        if (cursos.isEmpty()) {
-            throw new IllegalArgumentException("A planilha não contém cursos para importar.");
-        }
-    }
-
-    private static Importacao criarImportacao(String nomeArquivo, int idUsuario) {
-        return new Importacao(
-                null,
-                nomeArquivo,
-                LocalDate.now().toString(),
-                idUsuario
-        );
-    }
-
-    private static void importarCursos(
-            ImportacaoService service,
-            Importacao importacao,
-            List<CursoImportadoDTO> cursos,
-            ImportacaoLogService.ContextoImportacao contexto
-    ) {
-        contexto.registrar("IMPORTACAO_INICIADA", "INICIADO",
-                "Início da importação dos dados para o MySQL.", null);
-        contexto.registrar("TRANSACAO_MYSQL", "INICIADA", "Início da transação MySQL.", null);
-        try {
-            ImportacaoResultado resultado = service.importar(importacao, cursos);
-            contexto.definirIdImportacao(resultado.idImportacao());
-            contexto.registrar("TRANSACAO_MYSQL", "CONFIRMADA",
-                    "Transação MySQL confirmada.", null);
-            for (Map.Entry<String, Integer> entrada : resultado.quantidadePorTabela().entrySet()) {
-                contexto.registrar("INSERCAO_MYSQL", "CONFIRMADA",
-                        "Registros confirmados na tabela " + entrada.getKey() + ".",
-                        entrada.getValue());
-            }
-            contexto.registrar("IMPORTACAO_SUCESSO", "SUCESSO",
-                    "Importação confirmada no MySQL.", cursos.size());
-        } catch (RuntimeException e) {
-            contexto.definirIdImportacao(importacao.getIdImportacao());
-            contexto.registrar("INSERCAO_MYSQL", "ERRO",
-                    "Falha ao inserir dados nas tabelas do MySQL: " + causaSegura(e), null);
-            contexto.registrar("TRANSACAO_MYSQL", "ERRO",
-                    "Transação MySQL falhou ou foi revertida: " + causaSegura(e), null);
-            throw e;
-        }
-    }
-
-    private static int buscarPrimeiroUsuario(ConexaoMySql conexao) {
-        Integer idUsuario = conexao.getJdbcTemplate().query(
-                "SELECT idUsuario FROM usuario ORDER BY idUsuario LIMIT 1",
-                resultado -> resultado.next()
-                        ? resultado.getInt("idUsuario")
-                        : null
-        );
-        if (idUsuario == null) {
-            throw new IllegalStateException(
-                    "Não há usuários cadastrados. Cadastre um usuário antes de importar."
+        if (cursos == null || cursos.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "A planilha não contém cursos para importar."
             );
-        }
-        return idUsuario;
-    }
-
-    private static void verificarConexaoBanco(
-            ConexaoMySql conexao,
-            ImportacaoLogService.ContextoImportacao contexto
-    ) throws SQLException {
-        contexto.registrar("CONEXAO_MYSQL", "INICIADA", "Início da conexão com o MySQL.", null);
-        try (var conexaoAberta = conexao.getBasicDataSource().getConnection()) {
-            contexto.registrar("CONEXAO_MYSQL", "ESTABELECIDA",
-                    "Conexão com o MySQL estabelecida.", null);
-        } catch (SQLException | RuntimeException e) {
-            contexto.registrar("CONEXAO_MYSQL", "ERRO",
-                    "Falha ao conectar ao MySQL: " + causaSegura(e), null);
-            throw e;
         }
     }
 
     private static ImportacaoService criarServicoImportacao(ConexaoMySql conexao) {
         var jdbc = conexao.getJdbcTemplate();
-
         return new ImportacaoService(
                 new ImportacaoRepository(jdbc),
                 new InfoCursoRepository(jdbc),
@@ -305,29 +261,66 @@ public class Main {
         );
     }
 
-    private static void fecharConexao(ConexaoMySql conexao, DataHoraService dataHora) {
+    private static int buscarPrimeiroUsuario(ConexaoMySql conexao) {
+        Integer idUsuario = conexao.getJdbcTemplate().query(
+                "SELECT idUsuario FROM usuario ORDER BY idUsuario LIMIT 1",
+                resultado -> resultado.next()
+                        ? resultado.getInt("idUsuario")
+                        : null
+        );
+        if (idUsuario == null) {
+            throw new IllegalStateException(
+                    "Não há usuários cadastrados. Cadastre um usuário antes de importar."
+            );
+        }
+        return idUsuario;
+    }
+
+    private static void fecharConexao(ConexaoMySql conexao) {
         try {
             conexao.getBasicDataSource().close();
         } catch (SQLException e) {
-            registrarErro("banco", e, dataHora);
+            LOGGER.error("Falha ao fechar a conexão com o MySQL.", e);
         }
     }
 
-    private static void logInfo(String mensagem, DataHoraService dataHora) {
-        LOGGER.info("{} | {}", dataHora.dataHoraAtual(), mensagem);
+    private static Integer idImportacaoNumerico(Map<String, String> metadados) {
+        String valor = metadados.get("idimportacao");
+        if (valor == null) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(valor.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
-    private static void registrarErro(String nome, Exception e, DataHoraService dataHora) {
-        LOGGER.error("{} | Falha em {}: {}", dataHora.dataHoraAtual(), nome, causaSegura(e), e);
+    private static int metadadoUsuario(Map<String, String> metadados) {
+        String valor = metadados.get("idusuario");
+        if (valor == null) {
+            return 1;
+        }
+        try {
+            return Integer.parseInt(valor.trim());
+        } catch (NumberFormatException e) {
+            return 1;
+        }
     }
 
-    private static void registrarFalhaImportacao(
-            ImportacaoLogService.ContextoImportacao contexto,
-            Exception e,
-            String mensagem
-    ) {
-        contexto.registrar("IMPORTACAO_ERRO", "ERRO",
-                mensagem + " Causa: " + causaSegura(e), null);
+    private static String calcularIdStatus(String chave, Map<String, String> metadados) {
+        Integer idImportacao = idImportacaoNumerico(metadados);
+        if (idImportacao != null) {
+            return idImportacao.toString();
+        }
+        return "arquivo-" + nomeSemExtensao(chave).replaceAll("[^A-Za-z0-9._-]", "_");
+    }
+
+    private static String nomeSemExtensao(String chave) {
+        int barra = chave.lastIndexOf('/');
+        String nome = barra >= 0 ? chave.substring(barra + 1) : chave;
+        int ponto = nome.lastIndexOf('.');
+        return ponto >= 0 ? nome.substring(0, ponto) : nome;
     }
 
     private static String causaSegura(Throwable erro) {
@@ -341,5 +334,4 @@ public class Main {
         }
         return causa.getClass().getSimpleName();
     }
-
 }

@@ -110,7 +110,12 @@ public class ImportacaoService {
             importacao.adicionarCurso(cursoDTO.getInfoCurso());
         }
 
-        Integer idImportacao = importacaoRepository.inserir(importacao);
+        Integer idImportacao;
+        if (importacao.getIdImportacao() != null) {
+            idImportacao = importacao.getIdImportacao();
+        } else {
+            idImportacao = importacaoRepository.inserir(importacao);
+        }
         for (int i = 0; i < importacao.getCursos().size(); i++) {
             InfoCurso infoCurso = importacao.getCursos().get(i);
             CursoImportadoDTO cursoDTO = cursos.get(i);
