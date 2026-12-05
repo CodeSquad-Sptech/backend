@@ -29,7 +29,8 @@ public class StatusLogger {
         try {
             Files.createDirectories(statusDir);
         } catch (IOException e) {
-            LOGGER.error("Não foi possível criar o diretório de status {}.", statusDir, e);
+            LOGGER.error("[ERRO] Não foi possível criar o diretório de status {}: {}",
+                    statusDir, e.getClass().getSimpleName());
         }
     }
 
@@ -51,8 +52,8 @@ public class StatusLogger {
                     StandardOpenOption.APPEND
             );
         } catch (IOException e) {
-            LOGGER.error("Não foi possível registrar o status {} no arquivo {}.log.",
-                    etapa, idStatus, e);
+            LOGGER.error("[ERRO] Não foi possível registrar o status {} no arquivo {}.log: {}",
+                    etapa, idStatus, e.getClass().getSimpleName());
         }
     }
 
@@ -76,7 +77,8 @@ public class StatusLogger {
             }
             return erros;
         } catch (IOException e) {
-            LOGGER.error("Não foi possível contar erros no arquivo {}.log.", idStatus, e);
+            LOGGER.error("[ERRO] Não foi possível contar erros no arquivo {}.log: {}",
+                    idStatus, e.getClass().getSimpleName());
             return 0;
         }
     }
@@ -99,8 +101,8 @@ public class StatusLogger {
                 }
             }
         } catch (IOException e) {
-            LOGGER.error("Não foi possível verificar a etapa {} no arquivo {}.log.",
-                    etapa, idStatus, e);
+            LOGGER.error("[ERRO] Não foi possível verificar a etapa {} no arquivo {}.log: {}",
+                    etapa, idStatus, e.getClass().getSimpleName());
         }
         return false;
     }

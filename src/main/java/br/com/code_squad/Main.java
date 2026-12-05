@@ -68,7 +68,7 @@ public class Main {
             ImportacaoResultado resultado = criarServicoImportacao(conexao).importar(importacao, cursos);
             statusLogger.registrar(idStatus, "MYSQL", "OK",
                     resultado.quantidadePorTabela().get("info_curso") + " cursos importados");
-            OUTPUT.println(nomeArquivo + "  ✔");
+            OUTPUT.println("[OK] Importação concluída: " + nomeArquivo);
             return true;
         } catch (Exception e) {
             registrarErroMysql(statusLogger, idStatus, nomeArquivo, e);
@@ -121,10 +121,11 @@ public class Main {
                         try {
                             clienteS3.moverParaBucketLimpo(chave);
                             statusLogger.registrar(idStatus, "LIMPO", "OK",
-                                    "movido para o bucket de saida");
-                            OUTPUT.println(nomeArquivo + "  ✔");
+                                    "movido para Arquivos/" + chave);
+                            OUTPUT.println("[OK] Arquivo arquivado em bucket.limpo/Arquivos/: " + nomeArquivo);
                         } catch (RuntimeException e) {
                             statusLogger.registrar(idStatus, "LIMPO", "ERRO", causaSegura(e));
+                            OUTPUT.println("[ERRO] Falha ao arquivar arquivo: " + nomeArquivo);
                             houveFalha = true;
                         }
                         continue;
@@ -134,7 +135,6 @@ public class Main {
                     if (idImportacao != null) {
                         try {
                             if (!importacaoRepository.existe(idImportacao)) {
-                                clienteS3.apagarDoBucketDeEntrada(chave);
                                 statusLogger.registrar(idStatus, "MYSQL", "ERRO",
                                         "importacao excluida antes do processamento");
                                 continue;
@@ -180,14 +180,16 @@ public class Main {
                                 service.importar(importacao, cursos);
                         statusLogger.registrar(idStatus, "MYSQL", "OK",
                                 resultado.quantidadePorTabela().get("info_curso") + " cursos importados");
+                        OUTPUT.println("[OK] Importação concluída: " + nomeArquivo);
 
                         try {
                             clienteS3.moverParaBucketLimpo(chave);
                             statusLogger.registrar(idStatus, "LIMPO", "OK",
-                                    "movido para o bucket de saida");
-                            OUTPUT.println(nomeArquivo + "  ✔");
+                                    "movido para Arquivos/" + chave);
+                            OUTPUT.println("[OK] Arquivo arquivado em bucket.limpo/Arquivos/: " + nomeArquivo);
                         } catch (RuntimeException e) {
                             statusLogger.registrar(idStatus, "LIMPO", "ERRO", causaSegura(e));
+                            OUTPUT.println("[ERRO] Falha ao arquivar arquivo: " + nomeArquivo);
                             houveFalha = true;
                         }
                     } catch (Exception e) {
@@ -198,8 +200,8 @@ public class Main {
                             try {
                                 Files.deleteIfExists(arquivoTemporario);
                             } catch (IOException e) {
-                                LOGGER.error("Não foi possível remover o arquivo temporário {}.",
-                                        arquivoTemporario, e);
+                                LOGGER.error("[ERRO] Falha ao remover arquivo temporário {}.",
+                                        arquivoTemporario);
                             }
                         }
                     }
@@ -209,8 +211,7 @@ public class Main {
             }
             return !houveFalha;
         } catch (RuntimeException e) {
-            LOGGER.error("{} | S3 | ERRO | {}", new DataHoraService().dataHoraAtual(),
-                    causaSegura(e), e);
+            LOGGER.error("[ERRO] Falha ao acessar S3: {}", causaSegura(e));
             return false;
         }
     }
@@ -222,7 +223,7 @@ public class Main {
             Throwable erro) {
         statusLogger.registrar(idStatus, "MYSQL", "ERRO", causaSegura(erro));
         if (statusLogger.contarErros(idStatus, "MYSQL") == 3) {
-            OUTPUT.println(nomeArquivo + "  ✘ mysql");
+            OUTPUT.println("[ERRO] Falha na importação: " + nomeArquivo);
         }
     }
 
@@ -276,7 +277,7 @@ public class Main {
         try {
             conexao.getBasicDataSource().close();
         } catch (SQLException e) {
-            LOGGER.error("Falha ao fechar a conexão com o MySQL.", e);
+            LOGGER.error("[ERRO] Falha ao fechar a conexão com o MySQL.");
         }
     }
 
