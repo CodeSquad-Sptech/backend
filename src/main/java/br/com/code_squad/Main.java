@@ -19,6 +19,7 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 
 import br.com.code_squad.classes.dto.CursoImportadoDTO;
 import br.com.code_squad.classes.model.importacao.Importacao;
+import br.com.code_squad.classes.repository.LogRepository;
 import br.com.code_squad.classes.repository.importacao.ImportacaoRepository;
 import br.com.code_squad.classes.repository.importacao.InfoCursoRepository;
 import br.com.code_squad.classes.repository.importacao.concluintes.InfoConcluintesRepository;
@@ -133,6 +134,9 @@ public class Main {
                         conexao.getJdbcTemplate()
                 );
                 ImportacaoService service = criarServicoImportacao(conexao);
+                LogRepository logRepository = new LogRepository(
+                        conexao.getJdbcTemplate()
+                );
 
                 for (S3Object objeto : objetos) {
                     String chave = objeto.key();
@@ -175,6 +179,12 @@ public class Main {
                                     "APAGADO",
                                     "OK",
                                     "arquivo removido do bucket sujo"
+                            );
+
+                            logRepository.inserir(
+                                    metadadoUsuario(metadados),
+                                    "DELETE",
+                                    "Excluiu arquivo " + nomeArquivo + " do bucket sujo"
                             );
 
                             registrarStatus(
@@ -323,6 +333,12 @@ public class Main {
                             houveFalha = true;
                         }
 
+                        logRepository.inserir(
+                                metadadoUsuario(metadados),
+                                "INFO",
+                                "Importou arquivo " + nomeArquivo
+                        );
+
                         OUTPUT.println("[OK] Importação concluída: " + nomeArquivo);
 
                         try {
@@ -339,6 +355,12 @@ public class Main {
                                     "APAGADO",
                                     "OK",
                                     "arquivo removido do bucket sujo"
+                            );
+
+                            logRepository.inserir(
+                                    metadadoUsuario(metadados),
+                                    "DELETE",
+                                    "Excluiu arquivo " + nomeArquivo + " do bucket sujo"
                             );
 
                             registrarStatus(

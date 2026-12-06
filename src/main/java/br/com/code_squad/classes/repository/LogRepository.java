@@ -1,7 +1,6 @@
 
 package br.com.code_squad.classes.repository;
 
-import br.com.code_squad.classes.model.Logs;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 public class LogRepository {
@@ -12,9 +11,14 @@ public class LogRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public void inserir(Logs log) {
-        String sql = "INSERT INTO logs (empresa, funcionario, nivel, mensagem, dataHora) VALUES (?, ?, ?, ?, ?)";
+    public void inserir(Integer idUsuario, String nivel, String mensagem) {
+        String sql = """
+                INSERT INTO logs (empresa, funcionario, nivel, mensagem, dataHora)
+                SELECT 'Evolua', nome, ?, ?, CURRENT_DATE
+                FROM usuario
+                WHERE idUsuario = ?
+                """;
 
-        jdbcTemplate.update(sql, "Evolua", "Admin", log.getNivel(), log.getMensagem(), log.getDataHora());
+        jdbcTemplate.update(sql, nivel, mensagem, idUsuario);
     }
 }
