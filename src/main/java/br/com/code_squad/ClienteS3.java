@@ -254,7 +254,7 @@ public class ClienteS3 implements AutoCloseable {
         StringBuilder json = new StringBuilder();
 
         json.append("{\n")
-                .append("  \"idImportacao\": ")
+                .append("  \"id\": ")
                 .append(resultado.idImportacao())
                 .append(",\n")
                 .append("  \"data\": \"")
@@ -329,14 +329,14 @@ public class ClienteS3 implements AutoCloseable {
 
         Map<String, Object> ordenado = new LinkedHashMap<>();
 
-        ordenado.put("arquivo", registro.get("arquivo"));
-        ordenado.put("atualizadoEm", LocalDate.now().toString());
         ordenado.put("id", registro.get("id"));
+        ordenado.put("data", LocalDate.now().toString());
+        ordenado.put("arquivo", registro.get("arquivo"));
 
         registro.forEach((campo, valor) -> {
             if (!campo.equals("arquivo")
-                    && !campo.equals("atualizadoEm")
-                    && !campo.equals("id")) {
+                    && !campo.equals("id")
+                    && !campo.equals("data")) {
                 ordenado.put(campo, valor);
             }
         });
