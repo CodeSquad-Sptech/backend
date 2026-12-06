@@ -202,8 +202,15 @@ public class Main {
 
                         clienteS3.gravarResultadoImportacao(resultado);
 
-                        statusLogger.registrar(idStatus, "MYSQL", "OK",
-                                resultado.quantidadePorTabela().get("info_curso") + " cursos importados");
+                        registrarStatus(
+                                clienteS3,
+                                statusLogger,
+                                idStatus,
+                                resultado.idImportacao().toString(),
+                                "MYSQL",
+                                "OK",
+                                resultado.quantidadePorTabela().get("info_curso") + " cursos importados"
+                        );
                                 
                         OUTPUT.println("[OK] Importação concluída: " + nomeArquivo);
 
@@ -250,6 +257,19 @@ public class Main {
         if (statusLogger.contarErros(idStatus, "MYSQL") == 3) {
             OUTPUT.println("[ERRO] Falha na importação: " + nomeArquivo);
         }
+    }
+
+    private static void registrarStatus(
+            ClienteS3 clienteS3,
+            StatusLogger statusLogger,
+            String idStatusLocal,
+            String idStatusS3,
+            String etapa,
+            String status,
+            String detalhe) {
+
+        statusLogger.registrar(idStatusLocal, etapa, status, detalhe);
+        clienteS3.registrarStatus(idStatusS3, etapa, status, detalhe);
     }
 
     private static void validarCursos(List<CursoImportadoDTO> cursos) {

@@ -237,52 +237,48 @@ public class ClienteS3 implements AutoCloseable {
     );
 }
 
+   
     public void registrarStatus(String idStatus, String etapa, String status, String detalhe) {
-    String chave = "Registros/status/registro-" + idStatus + ".json";
+        String chave = "Status/registro-" + idStatus + ".json";
 
-    Map<String, Object> registro = lerStatus(chave);
+        Map<String, Object> registro = lerStatus(chave);
 
-    registro.putIfAbsent("id", idStatus);
-    registro.putIfAbsent("arquivo", "");
-    registro.putIfAbsent("conversao", "");
-    registro.putIfAbsent("importacao", "");
-    registro.putIfAbsent("tentativas", 0);
+        registro.put("id", idStatus);
+        registro.put("arquivo", registro.getOrDefault("arquivo", ""));
+        registro.put("conversao", registro.getOrDefault("conversao", ""));
+        registro.put("importacao", registro.getOrDefault("importacao", ""));
+        registro.put("tentativas", registro.getOrDefault("tentativas", 0));
 
-    switch (etapa) {
-        case "ARQUIVO" ->
+        switch (etapa) {
+            case "ARQUIVO" ->
                 registro.put("arquivo", detalhe);
 
-        case "XLSX" -> {
-            registro.put("conversao", status.equals("OK") ? "✓" : "X");
+            case "XLSX" ->
+                registro.put("conversao", status.equals("OK") ? "concluido" : "falha");
 
-            if (status.equals("ERRO")) {
-                int tentativas = ((Number) registro.get("tentativas")).intValue();
-                registro.put("tentativas", tentativas + 1);
-            }
+            case "MYSQL" ->
+                registro.put("importacao", status.equals("OK") ? "concluido" : "falha");
+
+            case "LIMPO" ->
+                registro.put("arquivado", status.equals("OK") ? "sim" : "nao");
         }
 
-        case "IMPORTACAO" ->
-                registro.put("importacao", status.equals("OK") ? "✓" : "X");
-    }
+        registro.put("atualizadoEm", LocalDate.now().toString());
 
-    StringBuilder json = new StringBuilder("{\n");
-    int contador = 0;
-
-    for (Map.Entry<String, Object> entrada : registro.entrySet()) {
-        if (contador++ > 0) {
-            json.append(",\n");
-        }
-
-        json.append("  \"").append(entrada.getKey()).append("\": ");
-
-        Object valor = entrada.getValue();
-
-        if (valor instanceof Number) {
-            json.append(valor);
-        } else {
-            json.append("\"")
-                    .append(valor.toString().replace("\\", "\\\\").replace("\"", "\\\""))
-                    .append("\"");
+        try {
+            s3.putObject(
+                PutObjectRequest.builder()
+                    .bucket(bucketLimpo)
+                    .key(chave)
+                    .contentType("application/json")
+                    .build(),
+                RequestBody.fromString(
+                    objectMapper.writeValueAsString(registro),
+                    StandardCharsets.UTF_8
+                )
+            );
+        } catch (Exception e) {
+            throw new IllegalStateException("Falha ao gravar status no S3.", e);
         }
     }
 
