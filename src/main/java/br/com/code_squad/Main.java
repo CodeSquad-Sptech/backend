@@ -161,9 +161,7 @@ public class Main {
                                     idImportacao != null ? idImportacao.toString() : idStatus,
                                     "LIMPO",
                                     "OK",
-                                    idImportacao == null
-                                            ? "copiado para " + chave
-                                            : "copiado para importacao-" + idImportacao + ".xlsx"
+                                    "copiado para " + chave
                             );
                             OUTPUT.println("[OK] Arquivo arquivado: " + nomeArquivo);
                         } catch (RuntimeException e) {
