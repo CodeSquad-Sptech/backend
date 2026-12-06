@@ -118,21 +118,30 @@ public class Main {
                         continue;
                     }
 
-                    String idStatus = calcularIdStatus(chave, metadados);
-                    String nomeOriginal = metadados.get("nomeoriginal");
-                    String nomeArquivo = nomeOriginal == null || nomeOriginal.isBlank()
+                   String idStatus = calcularIdStatus(chave, metadados);
+                   String nomeOriginal = metadados.get("nomeoriginal");
+                   String nomeArquivo = nomeOriginal == null || nomeOriginal.isBlank()
                             ? chave
                             : nomeOriginal;
+
+                    Integer idImportacao = idImportacaoNumerico(metadados);
+
+                    if (idImportacao == null) {
+                        idImportacao = statusLogger.obterIdImportacao(idStatus);
+                    }
+                    
                     if (statusLogger.contarErros(idStatus, "MYSQL") >= 3) {
                         continue;
                     }
 
                     if (statusLogger.etapaConcluida(idStatus, "MYSQL")) {
                         try {
-                            clienteS3.moverParaBucketLimpo(chave);
+                            clienteS3.moverParaBucketLimpo(chave, idImportacao);
                             statusLogger.registrar(idStatus, "LIMPO", "OK",
-                                    "movido para Arquivos/" + chave);
-                            OUTPUT.println("[OK] Arquivo arquivado em bucket.limpo/Arquivos/: " + nomeArquivo);
+                                    idImportacao == null
+                                            ? "movido para Arquivos/" + chave
+                                            : "movido para Arquivos/importacao-" + idImportacao + ".xlsx");
+                            OUTPUT.println("[OK] Arquivo arquivado: " + nomeArquivo);
                         } catch (RuntimeException e) {
                             statusLogger.registrar(idStatus, "LIMPO", "ERRO", causaSegura(e));
                             OUTPUT.println("[ERRO] Falha ao arquivar arquivo: " + nomeArquivo);
@@ -141,7 +150,6 @@ public class Main {
                         continue;
                     }
 
-                    Integer idImportacao = idImportacaoNumerico(metadados);
                     if (idImportacao != null) {
                         try {
                             if (!importacaoRepository.existe(idImportacao)) {
@@ -189,6 +197,9 @@ public class Main {
                         ImportacaoResultado resultado =
                                 service.importar(importacao, cursos);
 
+                        statusLogger.registrar(idStatus, "ID_IMPORTACAO", "OK",
+                                resultado.idImportacao().toString());
+
                         clienteS3.gravarResultadoImportacao(resultado);
 
                         statusLogger.registrar(idStatus, "MYSQL", "OK",
@@ -197,10 +208,10 @@ public class Main {
                         OUTPUT.println("[OK] Importação concluída: " + nomeArquivo);
 
                         try {
-                            clienteS3.moverParaBucketLimpo(chave);
+                            clienteS3.moverParaBucketLimpo(chave, resultado.idImportacao());
                             statusLogger.registrar(idStatus, "LIMPO", "OK",
-                                    "movido para Arquivos/" + chave);
-                            OUTPUT.println("[OK] Arquivo arquivado em bucket.limpo/Arquivos/: " + nomeArquivo);
+                                    "movido para Arquivos/importacao-" + resultado.idImportacao() + ".xlsx");
+                            OUTPUT.println("[OK] Arquivo arquivado: " + nomeArquivo);
                         } catch (RuntimeException e) {
                             statusLogger.registrar(idStatus, "LIMPO", "ERRO", causaSegura(e));
                             OUTPUT.println("[ERRO] Falha ao arquivar arquivo: " + nomeArquivo);

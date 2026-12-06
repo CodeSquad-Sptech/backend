@@ -1,8 +1,5 @@
 package br.com.code_squad;
 
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -11,6 +8,9 @@ import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.regex.Pattern;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 public class StatusLogger {
 
@@ -122,5 +122,35 @@ public class StatusLogger {
         return sanitizado.length() <= 150
                 ? sanitizado
                 : sanitizado.substring(0, 150);
+    }
+
+    public Integer obterIdImportacao(String idStatus) {
+        if (!idValido(idStatus)) {
+            return null;
+        }
+
+        Path arquivo = statusDir.resolve(idStatus + ".log");
+        if (!Files.exists(arquivo)) {
+            return null;
+        }
+
+        try {
+            Integer id = null;
+
+            for (String linha : Files.readAllLines(arquivo, StandardCharsets.UTF_8)) {
+                String[] campos = linha.split("\\|", -1);
+
+                if (campos.length >= 4
+                        && campos[1].equals("ID_IMPORTACAO")
+                        && campos[2].equals("OK")) {
+                    id = Integer.parseInt(campos[3]);
+                }
+            }
+
+            return id;
+        } catch (IOException | NumberFormatException e) {
+            LOGGER.error("[ERRO] Não foi possível recuperar o ID da importação {}.", idStatus);
+            return null;
+        }
     }
 }

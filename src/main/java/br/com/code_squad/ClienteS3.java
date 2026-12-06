@@ -82,6 +82,10 @@ public class ClienteS3 implements AutoCloseable {
     }
 
     public String moverParaBucketLimpo(String chave) {
+        return moverParaBucketLimpo(chave, null);
+    }
+
+    public String moverParaBucketLimpo(String chave, Integer idImportacao) {
         HeadObjectResponse origem = s3.headObject(HeadObjectRequest.builder()
                 .bucket(bucketSujo)
                 .key(chave)
@@ -96,7 +100,9 @@ public class ClienteS3 implements AutoCloseable {
             throw new IllegalStateException("O tamanho do arquivo de origem mudou durante a leitura.");
         }
 
-        String chaveDestino = "Arquivos/" + chave;
+        String chaveDestino = idImportacao == null
+                ? "Arquivos/" + chave
+                : "Arquivos/importacao-" + idImportacao + ".xlsx";
         String tipoConteudo = origem.contentType() == null
                 ? TIPO_XLSX
                 : origem.contentType();
