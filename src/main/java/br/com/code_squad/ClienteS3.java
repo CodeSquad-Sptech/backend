@@ -231,30 +231,31 @@ public class ClienteS3 implements AutoCloseable {
         );
     }
 
-   
+    
+        
     public void registrarStatus(String idStatus, String etapa, String status, String detalhe) {
         String chave = "Status/registro-" + idStatus + ".json";
 
         Map<String, Object> registro = lerStatus(chave);
 
         registro.put("id", idStatus);
-        registro.put("arquivo", registro.getOrDefault("arquivo", ""));
-        registro.put("conversao", registro.getOrDefault("conversao", ""));
-        registro.put("importacao", registro.getOrDefault("importacao", ""));
-        registro.put("tentativas", registro.getOrDefault("tentativas", 0));
+        registro.putIfAbsent("arquivo", "");
+        registro.putIfAbsent("chegada", "");
+        registro.putIfAbsent("conversao", "");
+        registro.putIfAbsent("limpeza", "");
+        registro.putIfAbsent("extracao", "");
+        registro.putIfAbsent("importado", "");
+        registro.putIfAbsent("apagado", "");
+
+        String resultado = status.equals("OK") ? "✓" : "✗";
 
         switch (etapa) {
-            case "ARQUIVO" ->
-                registro.put("arquivo", detalhe);
-
-            case "XLSX" ->
-                registro.put("conversao", status.equals("OK") ? "concluido" : "falha");
-
-            case "MYSQL" ->
-                registro.put("importacao", status.equals("OK") ? "concluido" : "falha");
-
-            case "LIMPO" ->
-                registro.put("arquivado", status.equals("OK") ? "sim" : "nao");
+            case "ARQUIVO" -> registro.put("arquivo", detalhe);
+            case "XLSX" -> registro.put("conversao", resultado);
+            case "LIMPO" -> registro.put("limpeza", resultado);
+            case "EXTRACAO" -> registro.put("extracao", resultado);
+            case "MYSQL" -> registro.put("importado", resultado);
+            case "APAGADO" -> registro.put("apagado", resultado);
         }
 
         registro.put("atualizadoEm", LocalDate.now().toString());
@@ -275,6 +276,7 @@ public class ClienteS3 implements AutoCloseable {
             throw new IllegalStateException("Falha ao gravar status no S3.", e);
         }
     }
+
 
     private Map<String, Object> lerStatus(String chave) {
         try {

@@ -94,17 +94,22 @@ public class StatusLogger {
         }
 
         try {
+            boolean concluida = false;
+
             for (String linha : Files.readAllLines(arquivo, StandardCharsets.UTF_8)) {
                 String[] campos = linha.split("\\|", -1);
-                if (campos.length >= 4 && campos[1].equals(etapa) && campos[2].equals("OK")) {
-                    return true;
+
+                if (campos.length >= 4 && campos[1].equals(etapa)) {
+                    concluida = campos[2].equals("OK");
                 }
             }
+
+            return concluida;
         } catch (IOException e) {
             LOGGER.error("[ERRO] Não foi possível verificar a etapa {} no arquivo {}.log: {}",
                     etapa, idStatus, e.getClass().getSimpleName());
+            return false;
         }
-        return false;
     }
 
     private boolean idValido(String idStatus) {
