@@ -365,6 +365,22 @@ public class Main {
     }
 
     private static void registrarErroMysql(
+        StatusLogger statusLogger,
+        String idStatus,
+        String nomeArquivo,
+        Throwable erro) {
+
+    statusLogger.registrar(
+            idStatus,
+            "MYSQL",
+            "ERRO",
+            causaSegura(erro)
+    );
+
+    OUTPUT.println("[ERRO] Falha na importação: " + nomeArquivo);
+    }
+
+    private static void registrarErroMysql(
             ClienteS3 clienteS3,
             String idStatusS3,
             String nomeArquivo,
