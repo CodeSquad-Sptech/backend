@@ -192,50 +192,50 @@ public class ClienteS3 implements AutoCloseable {
     }
 
     public void gravarResultadoImportacao(ImportacaoResultado resultado) {
-    StringBuilder json = new StringBuilder();
+        StringBuilder json = new StringBuilder();
 
-    json.append("{\n")
-            .append("  \"idImportacao\": ")
-            .append(resultado.idImportacao())
-            .append(",\n")
-            .append("  \"data\": \"")
-            .append(LocalDate.now())
-            .append("\",\n")
-            .append("  \"quantidadePorTabela\": {\n");
+        json.append("{\n")
+                .append("  \"idImportacao\": ")
+                .append(resultado.idImportacao())
+                .append(",\n")
+                .append("  \"data\": \"")
+                .append(LocalDate.now())
+                .append("\",\n")
+                .append("  \"quantidadePorTabela\": {\n");
 
-    int contador = 0;
-    int total = resultado.quantidadePorTabela().size();
+        int contador = 0;
+        int total = resultado.quantidadePorTabela().size();
 
-    for (Map.Entry<String, Integer> entrada :
-            resultado.quantidadePorTabela().entrySet()) {
+        for (Map.Entry<String, Integer> entrada :
+                resultado.quantidadePorTabela().entrySet()) {
 
-        json.append("    \"")
-                .append(entrada.getKey())
-                .append("\": ")
-                .append(entrada.getValue());
+            json.append("    \"")
+                    .append(entrada.getKey())
+                    .append("\": ")
+                    .append(entrada.getValue());
 
-        if (++contador < total) {
-            json.append(",");
+            if (++contador < total) {
+                json.append(",");
+            }
+
+            json.append("\n");
         }
 
-        json.append("\n");
+        json.append("  }\n")
+                .append("}");
+
+        String chave = "Registros/dados_importados/importacao-"
+                + resultado.idImportacao() + ".json";
+
+        s3.putObject(
+                PutObjectRequest.builder()
+                        .bucket(bucketLimpo)
+                        .key(chave)
+                        .contentType("application/json")
+                        .build(),
+                RequestBody.fromString(json.toString())
+        );
     }
-
-    json.append("  }\n")
-            .append("}");
-
-    String chave = "Registros/dados_importados/importacao-"
-            + resultado.idImportacao() + ".json";
-
-    s3.putObject(
-            PutObjectRequest.builder()
-                    .bucket(bucketLimpo)
-                    .key(chave)
-                    .contentType("application/json")
-                    .build(),
-            RequestBody.fromString(json.toString())
-    );
-}
 
    
     public void registrarStatus(String idStatus, String etapa, String status, String detalhe) {
@@ -282,18 +282,6 @@ public class ClienteS3 implements AutoCloseable {
         }
     }
 
-    json.append("\n}");
-
-    s3.putObject(
-            PutObjectRequest.builder()
-                    .bucket(bucketLimpo)
-                    .key(chave)
-                    .contentType("application/json")
-                    .build(),
-            RequestBody.fromString(json.toString(), StandardCharsets.UTF_8)
-    );
-}
-
     private Map<String, Object> lerStatus(String chave) {
         try {
             String conteudo = s3.getObjectAsBytes(GetObjectRequest.builder()
@@ -320,7 +308,7 @@ public class ClienteS3 implements AutoCloseable {
 
     public int contarErros(String idStatus, String etapa) {
         Map<String, Object> registro = lerStatus(
-                "Registros/status/registro-" + idStatus + ".json"
+                "Status/registro-" + idStatus + ".json"
         );
 
         if (etapa.equals("XLSX")) {
