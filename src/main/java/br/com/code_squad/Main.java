@@ -162,8 +162,8 @@ public class Main {
                                     "LIMPO",
                                     "OK",
                                     idImportacao == null
-                                            ? "movido para Arquivos/" + chave
-                                            : "movido para Arquivos/importacao-" + idImportacao + ".xlsx"
+                                            ? "copiado para " + chave
+                                            : "copiado para importacao-" + idImportacao + ".xlsx"
                             );
                             OUTPUT.println("[OK] Arquivo arquivado: " + nomeArquivo);
                         } catch (RuntimeException e) {
@@ -284,7 +284,7 @@ public class Main {
                                     resultado.idImportacao().toString(),
                                     "LIMPO",
                                     "OK",
-                                    "movido para Arquivos/importacao-"
+                                    "movido para importacao-"
                                             + resultado.idImportacao() + ".xlsx"
                             );
                             OUTPUT.println("[OK] Arquivo arquivado: " + nomeArquivo);

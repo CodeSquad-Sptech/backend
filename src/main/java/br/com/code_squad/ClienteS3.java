@@ -101,8 +101,8 @@ public class ClienteS3 implements AutoCloseable {
         }
 
         String chaveDestino = idImportacao == null
-                ? "Arquivos/" + chave
-                : "Arquivos/importacao-" + idImportacao + ".xlsx";
+                ? chave
+                : "importacao-" + idImportacao + ".xlsx";
         String tipoConteudo = origem.contentType() == null
                 ? TIPO_XLSX
                 : origem.contentType();
@@ -129,10 +129,6 @@ public class ClienteS3 implements AutoCloseable {
 
         confirmarDestino(chaveDestino, tipoConteudo, metadadosOrigem, conteudoOrigem);
 
-        s3.deleteObject(DeleteObjectRequest.builder()
-                .bucket(bucketSujo)
-                .key(chave)
-                .build());
         return chaveDestino;
     }
 
@@ -224,7 +220,7 @@ public class ClienteS3 implements AutoCloseable {
         json.append("  }\n")
                 .append("}");
 
-        String chave = "Registros/dados_importados/importacao-"
+        String chave = "Dados/importacao-"
                 + resultado.idImportacao() + ".json";
 
         s3.putObject(
