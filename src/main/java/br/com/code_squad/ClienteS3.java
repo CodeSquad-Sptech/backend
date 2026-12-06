@@ -100,9 +100,7 @@ public class ClienteS3 implements AutoCloseable {
             throw new IllegalStateException("O tamanho do arquivo de origem mudou durante a leitura.");
         }
 
-        String chaveDestino = idImportacao == null
-                ? chave
-                : "importacao-" + idImportacao + ".xlsx";
+        String chaveDestino = chave;
         String tipoConteudo = origem.contentType() == null
                 ? TIPO_XLSX
                 : origem.contentType();
