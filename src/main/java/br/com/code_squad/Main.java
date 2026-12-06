@@ -47,10 +47,9 @@ public class Main {
             new PrintStream(System.out, true, StandardCharsets.UTF_8);
 
     public static void main(String[] args) {
-        StatusLogger statusLogger = new StatusLogger();
         boolean sucesso = args.length == 0
-                ? processarBucket(statusLogger)
-                : processarArquivoLocal(args, statusLogger);
+        ? processarBucket()
+        : processarArquivoLocal(args, new StatusLogger());
 
         if (!sucesso) {
             System.exit(1);
@@ -119,7 +118,7 @@ public class Main {
         }
     }
 
-    private static boolean processarBucket(StatusLogger statusLogger) {
+    private static boolean processarBucket() {
         boolean houveFalha = false;
 
         try (ClienteS3 clienteS3 = new ClienteS3()) {
@@ -159,38 +158,36 @@ public class Main {
 
                     Integer idImportacao = idImportacaoNumerico(metadados);
                     if (idImportacao == null) {
-                        idImportacao = statusLogger.obterIdImportacao(idStatus);
+                        idImportacao = clienteS3.obterIdImportacao(idStatus);
                     }
 
-                    if (statusLogger.contarErros(idStatus, "MYSQL") >= 3) {
+                    if (clienteS3.contarTentativasMysql(idStatus) >= 3) {
                         continue;
                     }
 
-                    if (statusLogger.etapaConcluida(idStatus, "MYSQL")) {
+                    if (clienteS3.importacaoConcluida(idStatus)) {
                         try {
 
                             clienteS3.moverParaBucketLimpo(chave, idImportacao);
 
                             registrarStatus(
                                     clienteS3,
-                                    statusLogger,
-                                    idStatus,
                                     idImportacao != null ? idImportacao.toString() : idStatus,
                                     "LIMPO",
                                     "OK",
                                     "copiado para " + chave
                             );
+
                             OUTPUT.println("[OK] Arquivo arquivado: " + nomeArquivo);
                         } catch (RuntimeException e) {
                             registrarStatus(
                                     clienteS3,
-                                    statusLogger,
-                                    idStatus,
                                     idImportacao != null ? idImportacao.toString() : idStatus,
                                     "LIMPO",
                                     "ERRO",
                                     causaSegura(e)
                             );
+
                             OUTPUT.println("[ERRO] Falha ao arquivar arquivo: " + nomeArquivo);
                             houveFalha = true;
                         }
@@ -236,8 +233,6 @@ public class Main {
 
                             registrarStatus(
                                     clienteS3,
-                                    statusLogger,
-                                    idStatus,
                                     idImportacao != null ? idImportacao.toString() : idStatus,
                                     "EXTRACAO",
                                     "OK",
@@ -246,8 +241,6 @@ public class Main {
                         } catch (Exception e) {
                             registrarStatus(
                                     clienteS3,
-                                    statusLogger,
-                                    idStatus,
                                     idImportacao != null ? idImportacao.toString() : idStatus,
                                     "EXTRACAO",
                                     "ERRO",
@@ -281,8 +274,6 @@ public class Main {
                         } catch (Exception e) {
                             registrarErroMysql(
                                     clienteS3,
-                                    statusLogger,
-                                    idStatus,
                                     idImportacao != null ? idImportacao.toString() : idStatus,
                                     nomeArquivo,
                                     e
@@ -293,20 +284,11 @@ public class Main {
 
                         registrarStatus(
                                 clienteS3,
-                                statusLogger,
-                                idStatus,
                                 resultado.idImportacao().toString(),
                                 "MYSQL",
                                 "OK",
                                 resultado.quantidadePorTabela().get("info_curso")
                                         + " cursos importados"
-                        );
-
-                        statusLogger.registrar(
-                                idStatus,
-                                "ID_IMPORTACAO",
-                                "OK",
-                                resultado.idImportacao().toString()
                         );
 
                         try {
@@ -333,8 +315,6 @@ public class Main {
 
                             registrarStatus(
                                     clienteS3,
-                                    statusLogger,
-                                    idStatus,
                                     resultado.idImportacao().toString(),
                                     "LIMPO",
                                     "OK",
@@ -345,8 +325,6 @@ public class Main {
                         } catch (RuntimeException e) {
                             registrarStatus(
                                     clienteS3,
-                                    statusLogger,
-                                    idStatus,
                                     resultado.idImportacao().toString(),
                                     "LIMPO",
                                     "ERRO",
@@ -387,44 +365,30 @@ public class Main {
     }
 
     private static void registrarErroMysql(
-            StatusLogger statusLogger,
-            String idStatus,
-            String nomeArquivo,
-            Throwable erro) {
-
-        statusLogger.registrar(idStatus, "MYSQL", "ERRO", causaSegura(erro));
-        if (statusLogger.contarErros(idStatus, "MYSQL") == 3) {
-            OUTPUT.println("[ERRO] Falha na importação: " + nomeArquivo);
-        }
-    }
-
-    private static void registrarErroMysql(
             ClienteS3 clienteS3,
-            StatusLogger statusLogger,
-            String idStatusLocal,
             String idStatusS3,
             String nomeArquivo,
             Throwable erro) {
 
-        registrarErroMysql(statusLogger, idStatusLocal, nomeArquivo, erro);
         clienteS3.registrarStatus(
                 idStatusS3,
                 "MYSQL",
                 "ERRO",
                 causaSegura(erro)
         );
+
+        if (clienteS3.contarTentativasMysql(idStatusS3) == 3) {
+            OUTPUT.println("[ERRO] Falha na importação: " + nomeArquivo);
+        }
     }
 
     private static void registrarStatus(
             ClienteS3 clienteS3,
-            StatusLogger statusLogger,
-            String idStatusLocal,
             String idStatusS3,
             String etapa,
             String status,
             String detalhe) {
 
-        statusLogger.registrar(idStatusLocal, etapa, status, detalhe);
         clienteS3.registrarStatus(idStatusS3, etapa, status, detalhe);
     }
 

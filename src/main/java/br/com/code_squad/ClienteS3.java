@@ -231,176 +231,215 @@ public class ClienteS3 implements AutoCloseable {
         }
     }
 
-    private Map<String, String> normalizarMetadados(
+        private Map<String, String> normalizarMetadados(
             Map<String, String> metadados) {
 
-        if (metadados == null || metadados.isEmpty()) {
-            return Map.of();
+                if (metadados == null || metadados.isEmpty()) {
+                return Map.of();
+                }
+
+                Map<String, String> normalizados = new HashMap<>();
+
+                metadados.forEach((chaveMetadata, valor) ->
+                        normalizados.put(
+                                chaveMetadata.toLowerCase(Locale.ROOT),
+                                valor));
+
+                return normalizados;
         }
 
-        Map<String, String> normalizados = new HashMap<>();
+        public void gravarResultadoImportacao(
+                ImportacaoResultado resultado) {
 
-        metadados.forEach((chaveMetadata, valor) ->
-                normalizados.put(
-                        chaveMetadata.toLowerCase(Locale.ROOT),
-                        valor));
+                StringBuilder json = new StringBuilder();
 
-        return normalizados;
-    }
+                json.append("{\n")
+                        .append("  \"id\": ")
+                        .append(resultado.idImportacao())
+                        .append(",\n")
+                        .append("  \"data\": \"")
+                        .append(LocalDate.now())
+                        .append("\",\n")
+                        .append("  \"quantidadePorTabela\": {\n");
 
-    public void gravarResultadoImportacao(
-            ImportacaoResultado resultado) {
+                int contador = 0;
+                int total = resultado.quantidadePorTabela().size();
 
-        StringBuilder json = new StringBuilder();
+                for (Map.Entry<String, Integer> entrada :
+                        resultado.quantidadePorTabela().entrySet()) {
 
-        json.append("{\n")
-                .append("  \"id\": ")
-                .append(resultado.idImportacao())
-                .append(",\n")
-                .append("  \"data\": \"")
-                .append(LocalDate.now())
-                .append("\",\n")
-                .append("  \"quantidadePorTabela\": {\n");
+                json.append("    \"")
+                        .append(entrada.getKey())
+                        .append("\": ")
+                        .append(entrada.getValue());
 
-        int contador = 0;
-        int total = resultado.quantidadePorTabela().size();
+                if (++contador < total) {
+                        json.append(",");
+                }
 
-        for (Map.Entry<String, Integer> entrada :
-                resultado.quantidadePorTabela().entrySet()) {
+                json.append("\n");
+                }
 
-            json.append("    \"")
-                    .append(entrada.getKey())
-                    .append("\": ")
-                    .append(entrada.getValue());
+                json.append("  }\n")
+                        .append("}");
 
-            if (++contador < total) {
-                json.append(",");
-            }
+                String chave = "Dados/importacao-"
+                        + resultado.idImportacao() + ".json";
 
-            json.append("\n");
+                s3.putObject(
+                        PutObjectRequest.builder()
+                                .bucket(bucketLimpo)
+                                .key(chave)
+                                .contentType("application/json")
+                                .build(),
+                        RequestBody.fromString(
+                                json.toString(),
+                                StandardCharsets.UTF_8));
         }
 
-        json.append("  }\n")
-                .append("}");
+        public void registrarStatus(
+                String idStatus,
+                String etapa,
+                String status,
+                String detalhe) {
 
-        String chave = "Dados/importacao-"
-                + resultado.idImportacao() + ".json";
+                String chave = "Status/registro-" + idStatus + ".json";
 
-        s3.putObject(
-                PutObjectRequest.builder()
-                        .bucket(bucketLimpo)
-                        .key(chave)
-                        .contentType("application/json")
-                        .build(),
-                RequestBody.fromString(
-                        json.toString(),
-                        StandardCharsets.UTF_8));
-    }
+                Map<String, Object> registro = lerStatus(chave);
 
-    public void registrarStatus(
-            String idStatus,
-            String etapa,
-            String status,
-            String detalhe) {
+                registro.put("id", idStatus);
+                registro.putIfAbsent("arquivo", "");
+                registro.putIfAbsent("chegada", "");
+                registro.putIfAbsent("conversao", "");
+                registro.putIfAbsent("limpeza", "");
+                registro.putIfAbsent("extracao", "");
+                registro.putIfAbsent("importado", "");
+                registro.putIfAbsent("apagado", "");
+                registro.putIfAbsent("tentativasMysql", 0);
 
-        String chave = "Status/registro-" + idStatus + ".json";
+                String resultado = status.equals("OK") ? "✓" : "✗";
 
-        Map<String, Object> registro = lerStatus(chave);
+                switch (etapa) {
+                case "ARQUIVO" -> registro.put("arquivo", detalhe);
+                case "XLSX" -> registro.put("conversao", resultado);
+                case "LIMPO" -> registro.put("limpeza", resultado);
+                case "EXTRACAO" -> registro.put("extracao", resultado);
+                case "MYSQL" -> { 
+                                registro.put("importado", resultado);
 
-        registro.put("id", idStatus);
-        registro.putIfAbsent("arquivo", "");
-        registro.putIfAbsent("chegada", "");
-        registro.putIfAbsent("conversao", "");
-        registro.putIfAbsent("limpeza", "");
-        registro.putIfAbsent("extracao", "");
-        registro.putIfAbsent("importado", "");
-        registro.putIfAbsent("apagado", "");
+                                if (status.equals("ERRO")) {
+                                        int tentativas = ((Number) registro.get("tentativasMysql")).intValue();
+                                        registro.put("tentativasMysql", tentativas + 1);
+                                }
+                        }
+                }
 
-        String resultado = status.equals("OK") ? "✓" : "✗";
+                Map<String, Object> ordenado = new LinkedHashMap<>();
 
-        switch (etapa) {
-            case "ARQUIVO" -> registro.put("arquivo", detalhe);
-            case "XLSX" -> registro.put("conversao", resultado);
-            case "LIMPO" -> registro.put("limpeza", resultado);
-            case "EXTRACAO" -> registro.put("extracao", resultado);
-            case "MYSQL" -> registro.put("importado", resultado);
+                ordenado.put("id", registro.get("id"));
+                ordenado.put("data", LocalDate.now().toString());
+                ordenado.put("arquivo", registro.get("arquivo"));
+
+                registro.forEach((campo, valor) -> {
+                if (!campo.equals("arquivo")
+                        && !campo.equals("id")
+                        && !campo.equals("data")) {
+                        ordenado.put(campo, valor);
+                }
+                });
+
+                try {
+                s3.putObject(
+                        PutObjectRequest.builder()
+                                .bucket(bucketLimpo)
+                                .key(chave)
+                                .contentType("application/json")
+                                .build(),
+                        RequestBody.fromString(
+                                objectMapper.writerWithDefaultPrettyPrinter()
+                                        .writeValueAsString(ordenado),
+                                StandardCharsets.UTF_8));
+
+                } catch (Exception e) {
+                throw new IllegalStateException(
+                        "Falha ao gravar status no S3.", e);
+                }
         }
 
-        Map<String, Object> ordenado = new LinkedHashMap<>();
+        public int contarTentativasMysql(String idStatus) {
+                Map<String, Object> registro =
+                        lerStatus("Status/registro-" + idStatus + ".json");
 
-        ordenado.put("id", registro.get("id"));
-        ordenado.put("data", LocalDate.now().toString());
-        ordenado.put("arquivo", registro.get("arquivo"));
+                Object valor = registro.get("tentativasMysql");
 
-        registro.forEach((campo, valor) -> {
-            if (!campo.equals("arquivo")
-                    && !campo.equals("id")
-                    && !campo.equals("data")) {
-                ordenado.put(campo, valor);
-            }
-        });
-
-        try {
-            s3.putObject(
-                    PutObjectRequest.builder()
-                            .bucket(bucketLimpo)
-                            .key(chave)
-                            .contentType("application/json")
-                            .build(),
-                    RequestBody.fromString(
-                            objectMapper.writerWithDefaultPrettyPrinter()
-                                    .writeValueAsString(ordenado),
-                            StandardCharsets.UTF_8));
-
-        } catch (Exception e) {
-            throw new IllegalStateException(
-                    "Falha ao gravar status no S3.", e);
-        }
-    }
-
-    private Map<String, Object> lerStatus(String chave) {
-        try {
-            String json = s3.getObjectAsBytes(
-                    GetObjectRequest.builder()
-                            .bucket(bucketLimpo)
-                            .key(chave)
-                            .build())
-                    .asUtf8String();
-
-            return objectMapper.readValue(
-                    json,
-                    new TypeReference<LinkedHashMap<String, Object>>() {});
-
-        } catch (S3Exception e) {
-            if (e.statusCode() == 404) {
-                return new LinkedHashMap<>();
-            }
-            throw e;
-
-        } catch (Exception e) {
-            throw new IllegalStateException(
-                    "Falha ao ler status no S3.", e);
-        }
-    }
-
-    public void apagarDoBucketDeEntrada(String chave) {
-        s3.deleteObject(
-                DeleteObjectRequest.builder()
-                        .bucket(bucketSujo)
-                        .key(chave)
-                        .build());
-    }
-
-    private static String bucketSujo() {
-        String bucket = System.getenv("S3_BUCKET_SUJO");
-
-        if (bucket == null || bucket.isBlank()) {
-            bucket = System.getenv("BUCKET_SUJO");
+                return valor instanceof Number
+                        ? ((Number) valor).intValue()
+                        : 0;
         }
 
-        validarBuckets(bucket, false);
-        return bucket;
-    }
+        public boolean importacaoConcluida(String idStatus) {
+                Map<String, Object> registro =
+                        lerStatus("Status/registro-" + idStatus + ".json");
+
+                return "✓".equals(registro.get("importado"));
+        }
+
+        public Integer obterIdImportacao(String idStatus) {
+        Map<String, Object> registro =
+                lerStatus("Status/registro-" + idStatus + ".json");
+
+        Object valor = registro.get("id");
+
+        if (valor instanceof Number) {
+                return ((Number) valor).intValue();
+        }
+
+        return null;
+        }
+
+        private Map<String, Object> lerStatus(String chave) {
+                try {
+                String json = s3.getObjectAsBytes(
+                        GetObjectRequest.builder()
+                                .bucket(bucketLimpo)
+                                .key(chave)
+                                .build())
+                        .asUtf8String();
+
+                return objectMapper.readValue(
+                        json,
+                        new TypeReference<LinkedHashMap<String, Object>>() {});
+
+                } catch (S3Exception e) {
+                if (e.statusCode() == 404) {
+                        return new LinkedHashMap<>();
+                }
+                throw e;
+
+                } catch (Exception e) {
+                throw new IllegalStateException(
+                        "Falha ao ler status no S3.", e);
+                }
+        }
+
+        public void apagarDoBucketDeEntrada(String chave) {
+                s3.deleteObject(
+                        DeleteObjectRequest.builder()
+                                .bucket(bucketSujo)
+                                .key(chave)
+                                .build());
+        }
+
+        private static String bucketSujo() {
+                String bucket = System.getenv("S3_BUCKET_SUJO");
+
+                if (bucket == null || bucket.isBlank()) {
+                bucket = System.getenv("BUCKET_SUJO");
+                }
+
+                validarBuckets(bucket, false);
+                return bucket;
+        }
 
     private static String bucketLimpo() {
         String bucket = System.getenv("S3_BUCKET_LIMPO");
