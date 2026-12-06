@@ -1,33 +1,39 @@
+
 package br.com.code_squad;
 
-import java.util.Map;
-import java.util.List;
-import java.util.Arrays;
-import java.util.Locale;
-import java.util.HashMap;
-import java.util.Objects;
-import java.time.LocalDate;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import br.com.code_squad.classes.service.ImportacaoResultado;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
+import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import software.amazon.awssdk.core.sync.RequestBody;
-import com.fasterxml.jackson.core.type.TypeReference;
-import software.amazon.awssdk.core.ResponseInputStream;
-import software.amazon.awssdk.services.s3.model.S3Object;
-import software.amazon.awssdk.services.s3.model.S3Exception;
-import br.com.code_squad.classes.service.ImportacaoResultado;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
-import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 public class ClienteS3 implements AutoCloseable {
+
     private final ObjectMapper objectMapper = new ObjectMapper();
+
     private static final String TIPO_XLSX =
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -38,10 +44,13 @@ public class ClienteS3 implements AutoCloseable {
     public ClienteS3() {
         this.bucketSujo = bucketSujo();
         this.bucketLimpo = bucketLimpo();
+
         String regiaoConfigurada = System.getenv("AWS_REGION");
+
         Region regiao = regiaoConfigurada == null || regiaoConfigurada.isBlank()
                 ? Region.US_EAST_1
                 : Region.of(regiaoConfigurada);
+
         this.s3 = S3Client.builder()
                 .credentialsProvider(DefaultCredentialsProvider.create())
                 .region(regiao)
@@ -49,35 +58,46 @@ public class ClienteS3 implements AutoCloseable {
     }
 
     public List<S3Object> listarPlanilhas() {
-        return s3.listObjectsV2Paginator(ListObjectsV2Request.builder()
-                        .bucket(bucketSujo)
-                        .build())
+        return s3.listObjectsV2Paginator(
+                        ListObjectsV2Request.builder()
+                                .bucket(bucketSujo)
+                                .build())
                 .contents()
                 .stream()
                 .filter(objeto -> !objeto.key().contains("/"))
-                .filter(objeto -> objeto.key().toLowerCase(Locale.ROOT).endsWith(".xlsx"))
+                .filter(objeto -> objeto.key()
+                        .toLowerCase(Locale.ROOT)
+                        .endsWith(".xlsx"))
                 .toList();
     }
 
     public ResponseInputStream<GetObjectResponse> abrirObjeto(String chave) {
-        return s3.getObject(GetObjectRequest.builder()
-                .bucket(bucketSujo)
-                .key(chave)
-                .build());
+        return s3.getObject(
+                GetObjectRequest.builder()
+                        .bucket(bucketSujo)
+                        .key(chave)
+                        .build());
     }
 
     public Map<String, String> obterMetadados(String chave) {
-        Map<String, String> metadados = s3.headObject(HeadObjectRequest.builder()
-                        .bucket(bucketSujo)
-                        .key(chave)
-                        .build())
+        Map<String, String> metadados = s3.headObject(
+                        HeadObjectRequest.builder()
+                                .bucket(bucketSujo)
+                                .key(chave)
+                                .build())
                 .metadata();
+
         if (metadados == null || metadados.isEmpty()) {
             return Map.of();
         }
+
         Map<String, String> normalizado = new HashMap<>();
+
         metadados.forEach((chaveMetadata, valor) ->
-                normalizado.put(chaveMetadata.toLowerCase(Locale.ROOT), valor));
+                normalizado.put(
+                        chaveMetadata.toLowerCase(Locale.ROOT),
+                        valor));
+
         return normalizado;
     }
 
@@ -86,38 +106,55 @@ public class ClienteS3 implements AutoCloseable {
     }
 
     public String moverParaBucketLimpo(String chave, Integer idImportacao) {
-        HeadObjectResponse origem = s3.headObject(HeadObjectRequest.builder()
-                .bucket(bucketSujo)
-                .key(chave)
-                .build());
-        byte[] conteudoOrigem = s3.getObjectAsBytes(GetObjectRequest.builder()
-                .bucket(bucketSujo)
-                .key(chave)
-                .build())
+
+        HeadObjectResponse origem = s3.headObject(
+                HeadObjectRequest.builder()
+                        .bucket(bucketSujo)
+                        .key(chave)
+                        .build());
+
+        byte[] conteudoOrigem = s3.getObjectAsBytes(
+                GetObjectRequest.builder()
+                        .bucket(bucketSujo)
+                        .key(chave)
+                        .build())
                 .asByteArray();
+
         if (origem.contentLength() != null
                 && origem.contentLength() != conteudoOrigem.length) {
-            throw new IllegalStateException("O tamanho do arquivo de origem mudou durante a leitura.");
+            throw new IllegalStateException(
+                    "O tamanho do arquivo de origem mudou durante a leitura.");
         }
 
         String chaveDestino = chave;
+
         String tipoConteudo = origem.contentType() == null
                 ? TIPO_XLSX
                 : origem.contentType();
-        Map<String, String> metadadosOrigem = normalizarMetadados(origem.metadata());
-        HeadObjectResponse destinoExistente = obterDestinoSeExiste(chaveDestino);
+
+        Map<String, String> metadadosOrigem =
+                normalizarMetadados(origem.metadata());
+
+        HeadObjectResponse destinoExistente =
+                obterDestinoSeExiste(chaveDestino);
 
         if (destinoExistente == null) {
-            PutObjectRequest.Builder requisicao = PutObjectRequest.builder()
-                    .bucket(bucketLimpo)
-                    .key(chaveDestino)
-                    .contentType(tipoConteudo)
-                    .metadata(metadadosOrigem)
-                    .overrideConfiguration(configuracao ->
-                            configuracao.putHeader("If-None-Match", "*"));
+
+            PutObjectRequest.Builder requisicao =
+                    PutObjectRequest.builder()
+                            .bucket(bucketLimpo)
+                            .key(chaveDestino)
+                            .contentType(tipoConteudo)
+                            .metadata(metadadosOrigem)
+                            .overrideConfiguration(configuracao ->
+                                    configuracao.putHeader(
+                                            "If-None-Match", "*"));
 
             try {
-                s3.putObject(requisicao.build(), RequestBody.fromBytes(conteudoOrigem));
+                s3.putObject(
+                        requisicao.build(),
+                        RequestBody.fromBytes(conteudoOrigem));
+
             } catch (S3Exception e) {
                 if (e.statusCode() != 409 && e.statusCode() != 412) {
                     throw e;
@@ -125,17 +162,25 @@ public class ClienteS3 implements AutoCloseable {
             }
         }
 
-        confirmarDestino(chaveDestino, tipoConteudo, metadadosOrigem, conteudoOrigem);
+        confirmarDestino(
+                chaveDestino,
+                tipoConteudo,
+                metadadosOrigem,
+                conteudoOrigem);
+
+        apagarDoBucketDeEntrada(chave);
 
         return chaveDestino;
     }
 
     private HeadObjectResponse obterDestinoSeExiste(String chaveDestino) {
         try {
-            return s3.headObject(HeadObjectRequest.builder()
-                    .bucket(bucketLimpo)
-                    .key(chaveDestino)
-                    .build());
+            return s3.headObject(
+                    HeadObjectRequest.builder()
+                            .bucket(bucketLimpo)
+                            .key(chaveDestino)
+                            .build());
+
         } catch (S3Exception e) {
             if (e.statusCode() == 404) {
                 return null;
@@ -149,43 +194,63 @@ public class ClienteS3 implements AutoCloseable {
             String tipoConteudo,
             Map<String, String> metadadosOrigem,
             byte[] conteudoOrigem) {
-        HeadObjectResponse destino = obterDestinoSeExiste(chaveDestino);
+
+        HeadObjectResponse destino =
+                obterDestinoSeExiste(chaveDestino);
+
         if (destino == null) {
-            throw new IllegalStateException("O arquivo arquivado nao foi encontrado.");
-        }
-
-        Map<String, String> metadadosDestino = normalizarMetadados(destino.metadata());
-        if (!Objects.equals(destino.contentLength(), (long) conteudoOrigem.length)
-                || !Objects.equals(destino.contentType(), tipoConteudo)
-                || !metadadosDestino.equals(metadadosOrigem)) {
             throw new IllegalStateException(
-                    "Ja existe um arquivo diferente com o mesmo nome no bucket de saida."
-            );
+                    "O arquivo arquivado nao foi encontrado.");
         }
 
-        byte[] conteudoDestino = s3.getObjectAsBytes(GetObjectRequest.builder()
-                .bucket(bucketLimpo)
-                .key(chaveDestino)
-                .build())
+        Map<String, String> metadadosDestino =
+                normalizarMetadados(destino.metadata());
+
+        if (!Objects.equals(
+                    destino.contentLength(),
+                    (long) conteudoOrigem.length)
+                || !Objects.equals(
+                    destino.contentType(),
+                    tipoConteudo)
+                || !metadadosDestino.equals(metadadosOrigem)) {
+
+            throw new IllegalStateException(
+                    "Ja existe um arquivo diferente com o mesmo nome no bucket de saida.");
+        }
+
+        byte[] conteudoDestino = s3.getObjectAsBytes(
+                GetObjectRequest.builder()
+                        .bucket(bucketLimpo)
+                        .key(chaveDestino)
+                        .build())
                 .asByteArray();
+
         if (!Arrays.equals(conteudoOrigem, conteudoDestino)) {
             throw new IllegalStateException(
-                    "Ja existe um arquivo diferente com o mesmo nome no bucket de saida."
-            );
+                    "Ja existe um arquivo diferente com o mesmo nome no bucket de saida.");
         }
     }
 
-    private Map<String, String> normalizarMetadados(Map<String, String> metadados) {
+    private Map<String, String> normalizarMetadados(
+            Map<String, String> metadados) {
+
         if (metadados == null || metadados.isEmpty()) {
             return Map.of();
         }
+
         Map<String, String> normalizados = new HashMap<>();
+
         metadados.forEach((chaveMetadata, valor) ->
-                normalizados.put(chaveMetadata.toLowerCase(Locale.ROOT), valor));
+                normalizados.put(
+                        chaveMetadata.toLowerCase(Locale.ROOT),
+                        valor));
+
         return normalizados;
     }
 
-    public void gravarResultadoImportacao(ImportacaoResultado resultado) {
+    public void gravarResultadoImportacao(
+            ImportacaoResultado resultado) {
+
         StringBuilder json = new StringBuilder();
 
         json.append("{\n")
@@ -227,13 +292,17 @@ public class ClienteS3 implements AutoCloseable {
                         .key(chave)
                         .contentType("application/json")
                         .build(),
-                RequestBody.fromString(json.toString())
-        );
+                RequestBody.fromString(
+                        json.toString(),
+                        StandardCharsets.UTF_8));
     }
 
-    
-        
-    public void registrarStatus(String idStatus, String etapa, String status, String detalhe) {
+    public void registrarStatus(
+            String idStatus,
+            String etapa,
+            String status,
+            String detalhe) {
+
         String chave = "Status/registro-" + idStatus + ".json";
 
         Map<String, Object> registro = lerStatus(chave);
@@ -258,94 +327,102 @@ public class ClienteS3 implements AutoCloseable {
             case "APAGADO" -> registro.put("apagado", resultado);
         }
 
-        registro.put("atualizadoEm", LocalDate.now().toString());
+        Map<String, Object> ordenado = new LinkedHashMap<>();
+
+        ordenado.put("arquivo", registro.get("arquivo"));
+        ordenado.put("atualizadoEm", LocalDate.now().toString());
+        ordenado.put("id", registro.get("id"));
+
+        registro.forEach((campo, valor) -> {
+            if (!campo.equals("arquivo")
+                    && !campo.equals("atualizadoEm")
+                    && !campo.equals("id")) {
+                ordenado.put(campo, valor);
+            }
+        });
 
         try {
             s3.putObject(
-                PutObjectRequest.builder()
-                    .bucket(bucketLimpo)
-                    .key(chave)
-                    .contentType("application/json")
-                    .build(),
-                RequestBody.fromString(
-                    objectMapper.writeValueAsString(registro),
-                    StandardCharsets.UTF_8
-                )
-            );
+                    PutObjectRequest.builder()
+                            .bucket(bucketLimpo)
+                            .key(chave)
+                            .contentType("application/json")
+                            .build(),
+                    RequestBody.fromString(
+                            objectMapper.writerWithDefaultPrettyPrinter()
+                                    .writeValueAsString(ordenado),
+                            StandardCharsets.UTF_8));
+
         } catch (Exception e) {
-            throw new IllegalStateException("Falha ao gravar status no S3.", e);
+            throw new IllegalStateException(
+                    "Falha ao gravar status no S3.", e);
         }
     }
-
 
     private Map<String, Object> lerStatus(String chave) {
         try {
-            String conteudo = s3.getObjectAsBytes(GetObjectRequest.builder()
-                    .bucket(bucketLimpo)
-                    .key(chave)
-                    .build()).asUtf8String();
+            String json = s3.getObjectAsBytes(
+                    GetObjectRequest.builder()
+                            .bucket(bucketLimpo)
+                            .key(chave)
+                            .build())
+                    .asUtf8String();
 
             return objectMapper.readValue(
-                    conteudo,
-                    new TypeReference<Map<String, Object>>() {}
-            );
+                    json,
+                    new TypeReference<LinkedHashMap<String, Object>>() {});
 
         } catch (S3Exception e) {
             if (e.statusCode() == 404) {
-                return new HashMap<>();
+                return new LinkedHashMap<>();
             }
             throw e;
+
         } catch (Exception e) {
             throw new IllegalStateException(
-                    "Não foi possível ler o registro de status no S3.", e
-            );
+                    "Falha ao ler status no S3.", e);
         }
-    }
-
-    public int contarErros(String idStatus, String etapa) {
-        Map<String, Object> registro = lerStatus(
-                "Status/registro-" + idStatus + ".json"
-        );
-
-        if (etapa.equals("XLSX")) {
-            return ((Number) registro.getOrDefault("tentativas", 0)).intValue();
-        }
-
-        return 0;
     }
 
     public void apagarDoBucketDeEntrada(String chave) {
-        s3.deleteObject(DeleteObjectRequest.builder()
-                .bucket(bucketSujo)
-                .key(chave)
-                .build());
+        s3.deleteObject(
+                DeleteObjectRequest.builder()
+                        .bucket(bucketSujo)
+                        .key(chave)
+                        .build());
     }
 
     private static String bucketSujo() {
         String bucket = System.getenv("S3_BUCKET_SUJO");
+
         if (bucket == null || bucket.isBlank()) {
             bucket = System.getenv("BUCKET_SUJO");
         }
+
         validarBuckets(bucket, false);
         return bucket;
     }
 
     private static String bucketLimpo() {
         String bucket = System.getenv("S3_BUCKET_LIMPO");
+
         if (bucket == null || bucket.isBlank()) {
             bucket = System.getenv("BUCKET_LIMPO");
         }
+
         validarBuckets(bucket, true);
         return bucket;
     }
 
-    private static void validarBuckets(String bucket, boolean limpo) {
+    private static void validarBuckets(
+            String bucket,
+            boolean limpo) {
+
         if (bucket == null || bucket.isBlank()) {
             throw new IllegalStateException(
                     limpo
                             ? "Configure S3_BUCKET_LIMPO ou BUCKET_LIMPO."
-                            : "Configure S3_BUCKET_SUJO ou BUCKET_SUJO."
-            );
+                            : "Configure S3_BUCKET_SUJO ou BUCKET_SUJO.");
         }
     }
 

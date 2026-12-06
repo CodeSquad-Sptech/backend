@@ -164,7 +164,19 @@ public class Main {
 
                     if (statusLogger.etapaConcluida(idStatus, "MYSQL")) {
                         try {
+
                             clienteS3.moverParaBucketLimpo(chave, idImportacao);
+
+                            registrarStatus(
+                                    clienteS3,
+                                    statusLogger,
+                                    idStatus,
+                                    idImportacao != null ? idImportacao.toString() : idStatus,
+                                    "APAGADO",
+                                    "OK",
+                                    "arquivo removido do bucket sujo"
+                            );
+
                             registrarStatus(
                                     clienteS3,
                                     statusLogger,
@@ -318,6 +330,17 @@ public class Main {
                                     chave,
                                     resultado.idImportacao()
                             );
+                            
+                            registrarStatus(
+                                    clienteS3,
+                                    statusLogger,
+                                    idStatus,
+                                    resultado.idImportacao().toString(),
+                                    "APAGADO",
+                                    "OK",
+                                    "arquivo removido do bucket sujo"
+                            );
+
                             registrarStatus(
                                     clienteS3,
                                     statusLogger,
