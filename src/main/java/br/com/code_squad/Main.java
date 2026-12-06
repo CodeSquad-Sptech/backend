@@ -330,22 +330,6 @@ public class Main {
                                     chave,
                                     resultado.idImportacao()
                             );
-                            
-                            registrarStatus(
-                                    clienteS3,
-                                    statusLogger,
-                                    idStatus,
-                                    resultado.idImportacao().toString(),
-                                    "APAGADO",
-                                    "OK",
-                                    "arquivo removido do bucket sujo"
-                            );
-
-                            logRepository.inserir(
-                                    metadadoUsuario(metadados),
-                                    "DELETE",
-                                    "Excluiu arquivo " + nomeArquivo + " do bucket sujo"
-                            );
 
                             registrarStatus(
                                     clienteS3,

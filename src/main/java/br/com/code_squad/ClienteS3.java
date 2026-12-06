@@ -324,7 +324,6 @@ public class ClienteS3 implements AutoCloseable {
             case "LIMPO" -> registro.put("limpeza", resultado);
             case "EXTRACAO" -> registro.put("extracao", resultado);
             case "MYSQL" -> registro.put("importado", resultado);
-            case "APAGADO" -> registro.put("apagado", resultado);
         }
 
         Map<String, Object> ordenado = new LinkedHashMap<>();
