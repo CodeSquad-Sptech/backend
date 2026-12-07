@@ -17,8 +17,9 @@ public class UsuarioRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    // Desativado: este INSERT referencia colunas removidas do esquema atual.
+    /*
     public Integer inserir(Usuario usuario) {
-
         String sql = """
             INSERT INTO usuario
             (nome, email, senha, administrador, ativo, imagem, fkInstituicao)
@@ -32,7 +33,6 @@ public class UsuarioRepository {
                     sql,
                     Statement.RETURN_GENERATED_KEYS
             );
-
             comando.setString(1, usuario.getNome());
             comando.setString(2, usuario.getEmail());
             comando.setString(3, usuario.getSenha());
@@ -40,22 +40,18 @@ public class UsuarioRepository {
             comando.setObject(5, usuario.getAtivo());
             comando.setString(6, usuario.getImagem());
             comando.setObject(7, usuario.getFkInstituicao());
-
             return comando;
-
         }, keyHolder);
 
         Number idGerado = keyHolder.getKey();
-
         if (idGerado == null) {
             throw new IllegalStateException(
                     "Não foi possível recuperar o ID do usuário."
-
             );
         }
 
         usuario.setIdUsuario(idGerado.intValue());
-
         return usuario.getIdUsuario();
     }
+    */
 }
