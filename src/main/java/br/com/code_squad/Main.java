@@ -161,10 +161,6 @@ public class Main {
                         idImportacao = clienteS3.obterIdImportacao(idStatus);
                     }
 
-                    if (clienteS3.contarTentativasMysql(idStatus) >= 3) {
-                        continue;
-                    }
-
                     if (clienteS3.importacaoConcluida(idStatus)) {
                         try {
 
@@ -392,10 +388,6 @@ public class Main {
                 "ERRO",
                 causaSegura(erro)
         );
-
-        if (clienteS3.contarTentativasMysql(idStatusS3) == 3) {
-            OUTPUT.println("[ERRO] Falha na importação: " + nomeArquivo);
-        }
     }
 
     private static void registrarStatus(

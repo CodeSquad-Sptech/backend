@@ -314,8 +314,6 @@ public class ClienteS3 implements AutoCloseable {
                 registro.putIfAbsent("limpeza", "");
                 registro.putIfAbsent("extracao", "");
                 registro.putIfAbsent("importado", "");
-                registro.putIfAbsent("apagado", "");
-                registro.putIfAbsent("tentativasMysql", 0);
 
                 String resultado = status.equals("OK") ? "✓" : "✗";
 
@@ -324,14 +322,7 @@ public class ClienteS3 implements AutoCloseable {
                 case "XLSX" -> registro.put("conversao", resultado);
                 case "LIMPO" -> registro.put("limpeza", resultado);
                 case "EXTRACAO" -> registro.put("extracao", resultado);
-                case "MYSQL" -> { 
-                                registro.put("importado", resultado);
-
-                                if (status.equals("ERRO")) {
-                                        int tentativas = ((Number) registro.get("tentativasMysql")).intValue();
-                                        registro.put("tentativasMysql", tentativas + 1);
-                                }
-                        }
+                case "MYSQL" -> registro.put("importado", resultado);
                 }
 
                 Map<String, Object> ordenado = new LinkedHashMap<>();
@@ -364,17 +355,6 @@ public class ClienteS3 implements AutoCloseable {
                 throw new IllegalStateException(
                         "Falha ao gravar status no S3.", e);
                 }
-        }
-
-        public int contarTentativasMysql(String idStatus) {
-                Map<String, Object> registro =
-                        lerStatus("Status/registro-" + idStatus + ".json");
-
-                Object valor = registro.get("tentativasMysql");
-
-                return valor instanceof Number
-                        ? ((Number) valor).intValue()
-                        : 0;
         }
 
         public boolean importacaoConcluida(String idStatus) {
