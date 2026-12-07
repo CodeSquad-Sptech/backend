@@ -14,7 +14,7 @@ public class LogRepository {
     public void inserir(Integer idUsuario, String nivel, String mensagem) {
         String sql = """
                 INSERT INTO logs (empresa, funcionario, nivel, mensagem, dataHora)
-                SELECT 'Evolua', nome, ?, ?, CURRENT_DATE
+                SELECT 'Evolua', nome, ?, ?, CURRENT_TIMESTAMP
                 FROM usuario
                 WHERE idUsuario = ?
                 """;

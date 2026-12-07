@@ -1,6 +1,6 @@
 package br.com.code_squad.classes.model;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 public class Logs {
     private Integer idLogs;
@@ -8,9 +8,9 @@ public class Logs {
     private String funcionario;
     private String nivel;
     private String mensagem;
-    private LocalDate dataHora;
+    private LocalDateTime dataHora;
 
-    public Logs(Integer idLogs, String empresa, String funcionario, String nivel, String mensagem, LocalDate dataHora) {
+    public Logs(Integer idLogs, String empresa, String funcionario, String nivel, String mensagem, LocalDateTime dataHora) {
         this.idLogs = idLogs;
         this.empresa = empresa;
         this.funcionario = funcionario;
@@ -59,11 +59,11 @@ public class Logs {
         this.mensagem = mensagem;
     }
 
-    public LocalDate getDataHora() {
+    public LocalDateTime getDataHora() {
         return dataHora;
     }
 
-    public void setDataHora(LocalDate dataHora) {
+    public void setDataHora(LocalDateTime dataHora) {
         this.dataHora = dataHora;
     }
 }
