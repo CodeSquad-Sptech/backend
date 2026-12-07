@@ -139,7 +139,7 @@ public class Main {
 
                 for (S3Object objeto : objetos) {
                     String chave = objeto.key();
-                    Map<String, String> metadados = Map.of();
+                    Map<String, String> metadados;
 
                     try {
                         metadados = clienteS3.obterMetadados(chave);
@@ -470,7 +470,7 @@ public class Main {
         }
 
         try {
-            return Integer.parseInt(valor.trim());
+            return Integer.valueOf(valor.trim());
         } catch (NumberFormatException e) {
             return null;
         }

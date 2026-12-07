@@ -64,7 +64,7 @@ public class LeituraDados {
 
                 curso.setInfoCurso(new InfoCurso(
                         null,
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(0))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(0))),
                         formatter.formatCellValue(row.getCell(1)),
                         formatter.formatCellValue(row.getCell(2)),
                         formatter.formatCellValue(row.getCell(3)),
@@ -75,109 +75,109 @@ public class LeituraDados {
                 curso.setQuantidadeMatriculasSexo(new QuantidadeMatriculasSexo(
                         null,
                         null,
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(5))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(6)))
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(5))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(6)))
                 ));
 
                 curso.setQuantidadeMatriculasTurno(new QuantidadeMatriculasTurno(
                         null,
                         null,
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(7))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(8)))
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(7))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(8)))
                 ));
 
                 curso.setQuantidadeMatriculasIdade(new QuantidadeMatriculasIdade(
                         null,
                         null,
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(9))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(10))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(11))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(12))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(13))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(14))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(15))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(16)))
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(9))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(10))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(11))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(12))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(13))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(14))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(15))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(16)))
                 ));
 
                 curso.setQuantidadeMatriculasRaca(new QuantidadeMatriculasRaca(
                         null,
                         null,
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(17))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(18))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(19))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(20))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(21))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(22)))
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(17))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(18))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(19))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(20))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(21))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(22)))
                 ));
 
                 curso.setQuantidadeMatriculasOutros(new QuantidadeMatriculasOutros(
                         null,
                         null,
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(41))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(45))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(43))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(52))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(47)))
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(41))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(45))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(43))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(52))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(47)))
                 ));
 
                 curso.setQuantidadeMatriculasRede(new QuantidadeMatriculasRede(
                         null,
                         null,
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(48))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(49)))
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(48))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(49)))
                 ));
 
                 curso.setQuantidadeConcluintesSexo(new QuantidadeConcluintesSexo(
                         null,
                         null,
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(23))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(24)))
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(23))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(24)))
                 ));
 
                 curso.setQuantidadeConcluintesTurno(new QuantidadeConcluintesTurno(
                         null,
                         null,
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(25))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(26)))
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(25))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(26)))
                 ));
 
                 curso.setQuantidadeConcluintesIdade(new QuantidadeConcluintesIdade(
                         null,
                         null,
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(27))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(28))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(29))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(30))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(31))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(32))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(33))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(34)))
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(27))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(28))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(29))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(30))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(31))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(32))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(33))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(34)))
                 ));
 
                 curso.setQuantidadeConcluintesRaca(new QuantidadeConcluintesRaca(
                         null,
                         null,
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(35))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(36))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(37))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(38))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(39))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(40)))
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(35))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(36))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(37))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(38))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(39))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(40)))
                 ));
 
                 curso.setQuantidadeConcluintesOutros(new QuantidadeConcluintesOutros(
                         null,
                         null,
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(42))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(46))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(44)))
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(42))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(46))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(44)))
                 ));
 
                 curso.setQuantidadeConcluintesRede(new QuantidadeConcluintesRede(
                         null,
                         null,
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(50))),
-                        Integer.parseInt(formatter.formatCellValue(row.getCell(51)))
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(50))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(51)))
                 ));
 
                 cursosExtraidos.add(curso);
@@ -193,7 +193,7 @@ public class LeituraDados {
     private void validarDadosNumericos(Row row, DataFormatter formatter) {
         for (int coluna : COLUNAS_NUMERICAS) {
             try {
-                Integer.parseInt(formatter.formatCellValue(row.getCell(coluna)).trim());
+                Integer.valueOf(formatter.formatCellValue(row.getCell(coluna)).trim());
             } catch (NumberFormatException e) {
                 String enderecoCelula = CellReference.convertNumToColString(coluna) + (row.getRowNum() + 1);
                 throw new IllegalArgumentException(
