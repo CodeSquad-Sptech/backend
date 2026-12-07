@@ -267,13 +267,18 @@ public class Main {
 
                         try {
                             resultado = service.importar(importacao, cursos);
-                        } catch (Exception e) {
+                        } catch (DataAccessException e) {
                             registrarErroMysql(
                                     clienteS3,
                                     idImportacao != null ? idImportacao.toString() : idStatus,
                                     nomeArquivo,
                                     e
                             );
+                            houveFalha = true;
+                            continue;
+                        } catch (Exception e) {
+                            LOGGER.error("[ERRO] Falha ao processar importação de {}: {}",
+                                    nomeArquivo, causaSegura(e));
                             houveFalha = true;
                             continue;
                         }
@@ -295,10 +300,12 @@ public class Main {
                             houveFalha = true;
                         }
 
+                        String nomeConvertido = nomeSemExtensao(nomeArquivo) + ".xlsx";
+
                         logRepository.inserir(
                                 metadadoUsuario(metadados),
                                 "INFO",
-                                "Importou arquivo " + nomeArquivo
+                                nomeArquivo + " -> " + nomeConvertido
                         );
 
                         OUTPUT.println("[OK] Importação concluída: " + nomeArquivo);
