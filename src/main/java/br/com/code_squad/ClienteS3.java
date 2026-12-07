@@ -126,7 +126,9 @@ public class ClienteS3 implements AutoCloseable {
                     "O tamanho do arquivo de origem mudou durante a leitura.");
         }
 
-        String chaveDestino = chave;
+        String chaveDestino = idImportacao == null
+                ? chave
+                : "importacao-" + idImportacao + ".xlsx";
 
         String tipoConteudo = origem.contentType() == null
                 ? TIPO_XLSX
@@ -372,6 +374,13 @@ public class ClienteS3 implements AutoCloseable {
 
         if (valor instanceof Number) {
                 return ((Number) valor).intValue();
+        }
+        if (valor instanceof String) {
+                try {
+                        return Integer.parseInt(((String) valor).trim());
+                } catch (NumberFormatException e) {
+                        return null;
+                }
         }
 
         return null;

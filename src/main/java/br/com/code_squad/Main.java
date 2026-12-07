@@ -15,6 +15,7 @@ import java.util.Map;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 
 import br.com.code_squad.classes.dto.CursoImportadoDTO;
@@ -267,6 +268,7 @@ public class Main {
 
                         try {
                             resultado = service.importar(importacao, cursos);
+                            
                         } catch (DataAccessException e) {
                             registrarErroMysql(
                                     clienteS3,
@@ -274,8 +276,16 @@ public class Main {
                                     nomeArquivo,
                                     e
                             );
+
+                            logRepository.inserir(
+                                    metadadoUsuario(metadados),
+                                    "ERRO",
+                                    "Falha na inserção dos dados"
+                            );
+
                             houveFalha = true;
                             continue;
+
                         } catch (Exception e) {
                             LOGGER.error("[ERRO] Falha ao processar importação de {}: {}",
                                     nomeArquivo, causaSegura(e));
