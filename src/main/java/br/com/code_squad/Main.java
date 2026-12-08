@@ -10,6 +10,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
@@ -46,6 +48,16 @@ public class Main {
     private static final Logger LOGGER = LogManager.getLogger(Main.class);
     private static final PrintStream OUTPUT =
             new PrintStream(System.out, true, StandardCharsets.UTF_8);
+    private static final DateTimeFormatter FORMATO_LOG_TERMINAL =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+
+    private static void logTerminal(String mensagem) {
+        String detalhe = mensagem.replace("\r", " ").replace("\n", " ");
+        OUTPUT.println(
+                LocalDateTime.now().format(FORMATO_LOG_TERMINAL)
+                        + " - JAVA: " + detalhe
+        );
+    }
 
     public static void main(String[] args) {
         boolean sucesso = args.length == 0
@@ -145,13 +157,12 @@ public class Main {
                     try {
                         metadados = clienteS3.obterMetadados(chave);
                     } catch (RuntimeException e) {
-                        LOGGER.error("[ERRO] Falha ao obter metadados de {}: {}",
-                                chave, causaSegura(e));
+                        logTerminal("Falha ao obter metadados de " + chave
+                                + ": " + causaSegura(e));
                         houveFalha = true;
                         continue;
                     }
 
-                    String idStatus = calcularIdStatus(chave, metadados);
                     String nomeOriginal = metadados.get("nomeoriginal");
                     String nomeArquivo = nomeOriginal == null || nomeOriginal.isBlank()
                             ? chave
@@ -159,52 +170,31 @@ public class Main {
 
                     Integer idImportacao = idImportacaoNumerico(metadados);
                     if (idImportacao == null) {
-                        idImportacao = clienteS3.obterIdImportacao(idStatus);
-                    }
-
-                    if (clienteS3.importacaoConcluida(idStatus)) {
-                        try {
-
-                            clienteS3.moverParaBucketLimpo(chave, idImportacao);
-
-                            registrarStatus(
-                                    clienteS3,
-                                    idImportacao != null ? idImportacao.toString() : idStatus,
-                                    "LIMPO",
-                                    "OK",
-                                    "copiado para " + chave
-                            );
-
-                            OUTPUT.println("[OK] Arquivo arquivado: " + nomeArquivo);
-                        } catch (RuntimeException e) {
-                            registrarStatus(
-                                    clienteS3,
-                                    idImportacao != null ? idImportacao.toString() : idStatus,
-                                    "LIMPO",
-                                    "ERRO",
-                                    causaSegura(e)
-                            );
-
-                            OUTPUT.println("[ERRO] Falha ao arquivar arquivo: " + nomeArquivo);
-                            houveFalha = true;
-                        }
+                        logTerminal("Falha ao processar " + nomeArquivo
+                                + ": metadado idimportacao ausente ou inválido.");
+                        houveFalha = true;
                         continue;
                     }
 
-                    if (idImportacao != null) {
-                        try {
-                            if (!importacaoRepository.existe(idImportacao)) {
-                                LOGGER.error("[ERRO] Importação {} não encontrada no banco.",
-                                        idImportacao);
-                                houveFalha = true;
-                                continue;
-                            }
-                        } catch (RuntimeException e) {
-                            LOGGER.error("[ERRO] Falha ao verificar importação {}: {}",
-                                    idImportacao, causaSegura(e));
+                    try {
+                        if (!importacaoRepository.existe(idImportacao)) {
+                            logTerminal("Importação " + idImportacao
+                                    + " não encontrada no MySQL.");
                             houveFalha = true;
                             continue;
                         }
+
+                        if (importacaoRepository.possuiCursosImportados(idImportacao)) {
+                            clienteS3.apagarDoBucketDeEntrada(chave);
+                            logTerminal("Dados já existentes no MySQL; arquivo removido: "
+                                    + nomeArquivo);
+                            continue;
+                        }
+                    } catch (RuntimeException e) {
+                        logTerminal("Falha ao verificar ou remover a importação "
+                                + idImportacao + ": " + causaSegura(e));
+                        houveFalha = true;
+                        continue;
                     }
 
                     Path arquivoTemporario = null;
@@ -227,55 +217,31 @@ public class Main {
                         try {
                             cursos = new LeituraDados().extrairCursos(arquivoTemporario);
                             validarCursos(cursos);
-
-                            registrarStatus(
-                                    clienteS3,
-                                    idImportacao != null ? idImportacao.toString() : idStatus,
-                                    "EXTRACAO",
-                                    "OK",
-                                    cursos.size() + " cursos extraidos"
-                            );
+                            logTerminal(cursos.size() + " linhas encontradas: " + nomeArquivo);
                         } catch (Exception e) {
-                            registrarStatus(
-                                    clienteS3,
-                                    idImportacao != null ? idImportacao.toString() : idStatus,
-                                    "EXTRACAO",
-                                    "ERRO",
-                                    causaSegura(e)
-                            );
+                            logTerminal("Falha ao extrair dados de " + nomeArquivo
+                                    + ": " + causaSegura(e));
                             houveFalha = true;
                             continue;
                         }
 
-                        Importacao importacao;
-                        if (idImportacao != null) {
-                            importacao = new Importacao(
-                                    idImportacao,
-                                    nomeArquivo,
-                                    LocalDate.now().toString(),
-                                    metadadoUsuario(metadados)
-                            );
-                        } else {
-                            importacao = new Importacao(
-                                    null,
-                                    nomeArquivo,
-                                    LocalDate.now().toString(),
-                                    metadadoUsuario(metadados)
-                            );
-                        }
+                        Importacao importacao = new Importacao(
+                                idImportacao,
+                                nomeArquivo,
+                                LocalDate.now().toString(),
+                                metadadoUsuario(metadados)
+                        );
 
                         ImportacaoResultado resultado;
 
                         try {
+                            logTerminal("Enviando dados ao MySQL...");
                             resultado = service.importar(importacao, cursos);
-                            
+                            logTerminal("Dados enviados ao MySQL com sucesso!");
+
                         } catch (DataAccessException e) {
-                            registrarErroMysql(
-                                    clienteS3,
-                                    idImportacao != null ? idImportacao.toString() : idStatus,
-                                    nomeArquivo,
-                                    e
-                            );
+                            logTerminal("Falha ao enviar os dados ao MySQL: "
+                                    + causaSegura(e));
 
                             logRepository.inserir(
                                     metadadoUsuario(metadados),
@@ -287,27 +253,10 @@ public class Main {
                             continue;
 
                         } catch (Exception e) {
-                            LOGGER.error("[ERRO] Falha ao processar importação de {}: {}",
-                                    nomeArquivo, causaSegura(e));
+                            logTerminal("Falha ao processar a importação de "
+                                    + nomeArquivo + ": " + causaSegura(e));
                             houveFalha = true;
                             continue;
-                        }
-
-                        registrarStatus(
-                                clienteS3,
-                                resultado.idImportacao().toString(),
-                                "MYSQL",
-                                "OK",
-                                resultado.quantidadePorTabela().get("info_curso")
-                                        + " cursos importados"
-                        );
-
-                        try {
-                            clienteS3.gravarResultadoImportacao(resultado);
-                        } catch (RuntimeException e) {
-                            LOGGER.error("[ERRO] Falha ao salvar resultado no S3: {}",
-                                    causaSegura(e));
-                            houveFalha = true;
                         }
 
                         String nomeConvertido = nomeSemExtensao(nomeArquivo) + ".xlsx";
@@ -318,50 +267,26 @@ public class Main {
                                 nomeArquivo + " -> " + nomeConvertido
                         );
 
-                        OUTPUT.println("[OK] Importação concluída: " + nomeArquivo);
-
                         try {
-                            clienteS3.moverParaBucketLimpo(
-                                    chave,
-                                    resultado.idImportacao()
-                            );
-
-                            registrarStatus(
-                                    clienteS3,
-                                    resultado.idImportacao().toString(),
-                                    "LIMPO",
-                                    "OK",
-                                    "movido para importacao-"
-                                            + resultado.idImportacao() + ".xlsx"
-                            );
-                            OUTPUT.println("[OK] Arquivo arquivado: " + nomeArquivo);
+                            clienteS3.apagarDoBucketDeEntrada(chave);
+                            logTerminal("Arquivo removido do bucket após importação: "
+                                    + nomeArquivo);
                         } catch (RuntimeException e) {
-                            registrarStatus(
-                                    clienteS3,
-                                    resultado.idImportacao().toString(),
-                                    "LIMPO",
-                                    "ERRO",
-                                    causaSegura(e)
-                            );
-                            OUTPUT.println("[ERRO] Falha ao arquivar arquivo: " + nomeArquivo);
+                            logTerminal("Falha ao remover arquivo após importação "
+                                    + nomeArquivo + ": " + causaSegura(e));
                             houveFalha = true;
                         }
                     } catch (Exception e) {
-                        LOGGER.error(
-                                "[ERRO] Falha ao processar arquivo {}: {}",
-                                nomeArquivo,
-                                causaSegura(e)
-                        );
+                        logTerminal("Falha ao processar arquivo " + nomeArquivo
+                                + ": " + causaSegura(e));
                         houveFalha = true;
                     } finally {
                         if (arquivoTemporario != null) {
                             try {
                                 Files.deleteIfExists(arquivoTemporario);
                             } catch (IOException e) {
-                                LOGGER.error(
-                                        "[ERRO] Falha ao remover arquivo temporário {}.",
-                                        arquivoTemporario
-                                );
+                                logTerminal("Falha ao remover arquivo temporário "
+                                        + arquivoTemporario + ": " + causaSegura(e));
                             }
                         }
                     }
@@ -372,7 +297,7 @@ public class Main {
 
             return !houveFalha;
         } catch (RuntimeException e) {
-            LOGGER.error("[ERRO] Falha ao acessar S3: {}", causaSegura(e));
+            logTerminal("Falha ao acessar o S3: " + causaSegura(e));
             return false;
         }
     }
@@ -391,30 +316,6 @@ public class Main {
     );
 
     OUTPUT.println("[ERRO] Falha na importação: " + nomeArquivo);
-    }
-
-    private static void registrarErroMysql(
-            ClienteS3 clienteS3,
-            String idStatusS3,
-            String nomeArquivo,
-            Throwable erro) {
-
-        clienteS3.registrarStatus(
-                idStatusS3,
-                "MYSQL",
-                "ERRO",
-                causaSegura(erro)
-        );
-    }
-
-    private static void registrarStatus(
-            ClienteS3 clienteS3,
-            String idStatusS3,
-            String etapa,
-            String status,
-            String detalhe) {
-
-        clienteS3.registrarStatus(idStatusS3, etapa, status, detalhe);
     }
 
     private static void validarCursos(List<CursoImportadoDTO> cursos) {
@@ -496,15 +397,6 @@ public class Main {
         } catch (NumberFormatException e) {
             return 1;
         }
-    }
-
-    private static String calcularIdStatus(String chave, Map<String, String> metadados) {
-        Integer idImportacao = idImportacaoNumerico(metadados);
-        if (idImportacao != null) {
-            return idImportacao.toString();
-        }
-        return "arquivo-" + nomeSemExtensao(chave)
-                .replaceAll("[^A-Za-z0-9._-]", "_");
     }
 
     private static String nomeSemExtensao(String chave) {

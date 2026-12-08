@@ -58,4 +58,13 @@ public class ImportacaoRepository {
         );
         return quantidade != null && quantidade > 0;
     }
+
+    public boolean possuiCursosImportados(int idImportacao) {
+        Integer quantidade = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM info_curso WHERE fkImportacao = ?",
+                Integer.class,
+                idImportacao
+        );
+        return quantidade != null && quantidade > 0;
+    }
 }
