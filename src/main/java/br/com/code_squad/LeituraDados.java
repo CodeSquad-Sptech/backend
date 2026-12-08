@@ -29,6 +29,8 @@ public class LeituraDados {
             41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52
     };
 
+
+
     public List<CursoImportadoDTO> extrairCursos(Path caminho) {
         return extrairCursos(caminho.toString());
     }
