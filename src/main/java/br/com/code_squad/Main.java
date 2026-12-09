@@ -217,7 +217,7 @@ public class Main {
                         try {
                             cursos = new LeituraDados().extrairCursos(arquivoTemporario);
                             validarCursos(cursos);
-                            logTerminal(cursos.size() + " linhas encontradas: " + nomeArquivo);
+                            logTerminal(cursos.size() + " linhas extraídas e validadas.");
                         } catch (Exception e) {
                             logTerminal("Falha ao extrair dados de " + nomeArquivo
                                     + ": " + causaSegura(e));
@@ -235,12 +235,12 @@ public class Main {
                         ImportacaoResultado resultado;
 
                         try {
-                            logTerminal("Enviando dados ao MySQL...");
+                            logTerminal("Inserindo dados no MySQL...");
                             resultado = service.importar(importacao, cursos);
-                            logTerminal("Dados enviados ao MySQL com sucesso!");
+                            logTerminal("Dados inseridos no MySQL com sucesso!");
 
                         } catch (DataAccessException e) {
-                            logTerminal("Falha ao enviar os dados ao MySQL: "
+                            logTerminal("Falha ao inserir os dados no MySQL: "
                                     + causaSegura(e));
 
                             logRepository.inserir(
@@ -269,10 +269,10 @@ public class Main {
 
                         try {
                             clienteS3.apagarDoBucketDeEntrada(chave);
-                            logTerminal("Arquivo removido do bucket após importação: "
-                                    + nomeArquivo);
+                            logTerminal("Arquivo"  + nomeArquivo + " removido"
+                                   );
                         } catch (RuntimeException e) {
-                            logTerminal("Falha ao remover arquivo após importação "
+                            logTerminal("Falha ao remover"
                                     + nomeArquivo + ": " + causaSegura(e));
                             houveFalha = true;
                         }
@@ -295,7 +295,9 @@ public class Main {
                 fecharConexao(conexao);
             }
 
-            return !houveFalha;
+            if (!houveFalha) {
+    logTerminal("Processamento concluído.");
+}
         } catch (RuntimeException e) {
             logTerminal("Falha ao acessar o S3: " + causaSegura(e));
             return false;
