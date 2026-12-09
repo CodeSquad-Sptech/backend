@@ -248,11 +248,7 @@ public class Main {
                         ImportacaoResultado resultado;
 
                         try {
-<<<<<<< HEAD
                             logTerminal("Inserindo dados no MySQL...");
-=======
-                            logTerminal("[MYSQL] Gravando importação " + idImportacao + " (" + cursos.size() + " registros de curso).");
->>>>>>> 4daec71f969cd4fbdace02ce6173fdad0e15a053
                             resultado = service.importar(importacao, cursos);
                             logTerminal("Dados inseridos no MySQL com sucesso!");
 
