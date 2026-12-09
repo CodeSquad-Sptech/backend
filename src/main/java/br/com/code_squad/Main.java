@@ -197,7 +197,7 @@ public class Main {
                         }
 
                         if (importacaoRepository.possuiCursosImportados(idImportacao)) {
-                            clienteS3.apagarDoBucketDeEntrada(chave);
+                            clienteS3.finalizarArquivo(chave);
                             logTerminal("Dados já existentes no MySQL; arquivo removido: "
                                     + nomeArquivo);
                             continue;
@@ -285,7 +285,7 @@ public class Main {
                         );
 
                         try {
-                            clienteS3.apagarDoBucketDeEntrada(chave);
+                            clienteS3.finalizarArquivo(chave);
                             logTerminal("Arquivo"  + nomeArquivo + " removido"
                                    );
                         } catch (RuntimeException e) {

@@ -9,6 +9,7 @@ import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
@@ -79,13 +80,39 @@ public class ClienteS3 implements AutoCloseable {
         return normalizado;
     }
 
-    public void apagarDoBucketDeEntrada(String chave) {
-        s3.deleteObject(
-                DeleteObjectRequest.builder()
-                        .bucket(bucketSujo)
-                        .key(chave)
-                        .build());
+   public void apagarDoBucketDeEntrada(String chave) {
+    s3.deleteObject(
+            DeleteObjectRequest.builder()
+                    .bucket(bucketSujo)
+                    .key(chave)
+                    .build());
+}
+
+public void finalizarArquivo(String chave) {
+
+    if (!chave.startsWith(prefixoPendente + " ")) {
+        throw new IllegalArgumentException("Arquivo não está pendente.");
     }
+
+    String novaChave = "FINALIZADO -" 
+            + chave.substring(prefixoPendente.length());
+
+    s3.copyObject(
+            CopyObjectRequest.builder()
+                    .sourceBucket(bucketSujo)
+                    .sourceKey(chave)
+                    .destinationBucket(bucketSujo)
+                    .destinationKey(novaChave)
+                    .build());
+
+    s3.headObject(
+            HeadObjectRequest.builder()
+                    .bucket(bucketSujo)
+                    .key(novaChave)
+                    .build());
+
+    apagarDoBucketDeEntrada(chave);
+}
 
     private static String bucketSujo() {
         String bucket = System.getenv("S3_BUCKET_SUJO");
