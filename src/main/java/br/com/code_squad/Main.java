@@ -276,7 +276,7 @@ public class Main {
                             continue;
                         }
 
-                        String resumo = "Importação " + idImportacao + " concluída: " + cursos.size() + " registros de curso de " + nomeArquivo;
+                        String resumo = "Importação " + idImportacao + " concluída: " + cursos.size() + " registros de " + nomeArquivo;
 
                         logRepository.inserir(
                                 metadadoUsuario(metadados),
