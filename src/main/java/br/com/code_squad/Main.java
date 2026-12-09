@@ -307,10 +307,12 @@ public class Main {
             } finally {
                 fecharConexao(conexao);
             }
+            
+        if (!houveFalha) {
+            logTerminal("Processamento concluído.");
+        }
 
-            if (!houveFalha) {
-    logTerminal("Processamento concluído.");
-}
+        return !houveFalha;
         } catch (RuntimeException e) {
             logTerminal("Falha ao acessar o S3: " + causaSegura(e));
             return false;
