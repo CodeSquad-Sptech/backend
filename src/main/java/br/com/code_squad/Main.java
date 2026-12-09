@@ -1,6 +1,21 @@
 
 package br.com.code_squad;
 
+import br.com.code_squad.classes.dto.CursoImportadoDTO;
+import br.com.code_squad.classes.model.infoArquivo.Importacao;
+import br.com.code_squad.classes.repository.infoArquivo.ImportacaoRepository;
+import br.com.code_squad.classes.repository.infoArquivo.InfoCursoRepository;
+import br.com.code_squad.classes.repository.infoArquivo.concluintes.InfoConcluintesRepository;
+import br.com.code_squad.classes.repository.infoArquivo.concluintes.quantidades.*;
+import br.com.code_squad.classes.repository.infoArquivo.matriculas.InfoMatriculaRepository;
+import br.com.code_squad.classes.repository.infoArquivo.matriculas.quantidades.*;
+import br.com.code_squad.classes.service.DatetimeService;
+import br.com.code_squad.classes.service.EmailService;
+import br.com.code_squad.classes.service.ImportacaoService;
+import br.com.code_squad.classes.service.S3Service;
+import io.github.cdimascio.dotenv.Dotenv;
+
+import java.io.InputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
