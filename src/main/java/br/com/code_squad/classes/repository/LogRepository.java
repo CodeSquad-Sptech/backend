@@ -14,11 +14,16 @@ public class LogRepository {
     public void inserir(Integer idUsuario, String nivel, String mensagem) {
         String sql = """
                 INSERT INTO logs (empresa, funcionario, nivel, mensagem, dataHora)
-                SELECT 'Evolua', nome, ?, ?, CURRENT_TIMESTAMP
+                SELECT 'Evolua', LEFT(nome, 45), ?, LEFT(?, 100), CURRENT_TIMESTAMP
                 FROM usuario
                 WHERE idUsuario = ?
                 """;
 
-        jdbcTemplate.update(sql, nivel, mensagem, idUsuario);
+        try {
+            jdbcTemplate.update(sql, nivel, mensagem, idUsuario);
+        } catch (org.springframework.dao.DataAccessException erro) {
+            System.err.println("[LOG] Não foi possível salvar o histórico no MySQL: "
+                    + erro.getClass().getSimpleName());
+        }
     }
 }

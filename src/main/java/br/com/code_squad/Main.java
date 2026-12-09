@@ -60,10 +60,12 @@ public class Main {
     }
 
     public static void main(String[] args) {
+        logTerminal("[INFO] Iniciando importador em modo " + (args.length == 0 ? "S3." : "arquivo local."));
         boolean sucesso = args.length == 0
         ? processarBucket()
         : processarArquivoLocal(args, new StatusLogger());
 
+        logTerminal(sucesso ? "[INFO] Execução concluída." : "[ERRO] Execução encerrada com falha. Consulte a etapa acima.");
         if (!sucesso) {
             System.exit(1);
         }
@@ -78,8 +80,10 @@ public class Main {
         List<CursoImportadoDTO> cursos;
 
         try {
+            logTerminal("[LEITURA] Abrindo arquivo local: " + nomeArquivo);
             cursos = new LeituraDados().extrairCursos(nomeCompleto);
             validarCursos(cursos);
+            logTerminal("[LEITURA] Registros de curso validados: " + cursos.size());
         } catch (Exception e) {
             LOGGER.error("[ERRO] Falha ao extrair arquivo {}: {}",
                     nomeArquivo, causaSegura(e));
@@ -101,11 +105,14 @@ public class Main {
                     idUsuario
             );
 
+            LogRepository historico = new LogRepository(conexao.getJdbcTemplate());
+            logTerminal("[MYSQL] Gravando " + cursos.size() + " registros de curso de " + nomeArquivo);
             ImportacaoResultado resultado;
 
             try {
                 resultado = criarServicoImportacao(conexao).importar(importacao, cursos);
             } catch (Exception e) {
+                historico.inserir(idUsuario, "ERRO", "Falha ao importar " + nomeArquivo + ": " + causaSegura(e));
                 registrarErroMysql(statusLogger, idStatus, nomeArquivo, e);
                 return false;
             }
@@ -117,7 +124,9 @@ public class Main {
                     resultado.quantidadePorTabela().get("info_curso") + " cursos importados"
             );
 
-            OUTPUT.println("[OK] Importação concluída: " + nomeArquivo);
+            String resumo = "[MYSQL] Importação concluída: " + cursos.size() + " registros de curso de " + nomeArquivo;
+            logTerminal(resumo);
+            historico.inserir(idUsuario, "INFO", resumo);
             return true;
 
         } catch (Exception e) {
@@ -135,7 +144,9 @@ public class Main {
         boolean houveFalha = false;
 
         try (ClienteS3 clienteS3 = new ClienteS3()) {
+            logTerminal("[S3] Procurando planilhas pendentes.");
             List<S3Object> objetos = clienteS3.listarPlanilhas();
+            logTerminal("[S3] Planilhas encontradas: " + objetos.size());
             if (objetos.isEmpty()) {
                 return true;
             }
@@ -152,6 +163,7 @@ public class Main {
 
                 for (S3Object objeto : objetos) {
                     String chave = objeto.key();
+                    logTerminal("[S3] Verificando arquivo: " + chave);
                     Map<String, String> metadados;
 
                     try {
@@ -204,6 +216,7 @@ public class Main {
                                 ".xlsx"
                         );
 
+                        logTerminal("[S3] Baixando arquivo da importação " + idImportacao + ": " + nomeArquivo);
                         try (InputStream arquivo = clienteS3.abrirObjeto(chave)) {
                             Files.copy(
                                     arquivo,
@@ -235,7 +248,11 @@ public class Main {
                         ImportacaoResultado resultado;
 
                         try {
+<<<<<<< HEAD
                             logTerminal("Inserindo dados no MySQL...");
+=======
+                            logTerminal("[MYSQL] Gravando importação " + idImportacao + " (" + cursos.size() + " registros de curso).");
+>>>>>>> 4daec71f969cd4fbdace02ce6173fdad0e15a053
                             resultado = service.importar(importacao, cursos);
                             logTerminal("Dados inseridos no MySQL com sucesso!");
 
@@ -246,7 +263,7 @@ public class Main {
                             logRepository.inserir(
                                     metadadoUsuario(metadados),
                                     "ERRO",
-                                    "Falha na inserção dos dados"
+                                    "Importação " + idImportacao + ": falha na gravação MySQL (" + causaSegura(e) + ")"
                             );
 
                             houveFalha = true;
@@ -259,12 +276,12 @@ public class Main {
                             continue;
                         }
 
-                        String nomeConvertido = nomeSemExtensao(nomeArquivo) + ".xlsx";
+                        String resumo = "Importação " + idImportacao + " concluída: " + cursos.size() + " registros de curso de " + nomeArquivo;
 
                         logRepository.inserir(
                                 metadadoUsuario(metadados),
                                 "INFO",
-                                nomeArquivo + " -> " + nomeConvertido
+                                resumo
                         );
 
                         try {
@@ -317,7 +334,7 @@ public class Main {
             causaSegura(erro)
     );
 
-    OUTPUT.println("[ERRO] Falha na importação: " + nomeArquivo);
+    logTerminal("[ERRO] Falha ao gravar " + nomeArquivo + " no MySQL: " + causaSegura(erro));
     }
 
     private static void validarCursos(List<CursoImportadoDTO> cursos) {
