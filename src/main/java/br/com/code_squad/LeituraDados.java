@@ -1,13 +1,16 @@
 package br.com.code_squad;
 
 import br.com.code_squad.classes.dto.CursoImportadoDTO;
-import br.com.code_squad.classes.model.infoArquivo.InfoCurso;
-import br.com.code_squad.classes.model.infoArquivo.concluintes.quantidades.*;
-import br.com.code_squad.classes.model.infoArquivo.matriculas.quantidades.*;
-import br.com.code_squad.classes.service.DatetimeService;
+import br.com.code_squad.classes.model.importacao.InfoCurso;
+import br.com.code_squad.classes.model.importacao.concluintes.quantidades.*;
+import br.com.code_squad.classes.model.importacao.matriculas.quantidades.*;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.CellReference;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.FileInputStream;
@@ -20,196 +23,283 @@ import java.util.List;
 
 public class LeituraDados {
 
-    private DatetimeService time = new DatetimeService();
+    private static final int[] COLUNAS_NUMERICAS = {
+            0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+            23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
+            41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52
+    };
+
+
 
     public List<CursoImportadoDTO> extrairCursos(Path caminho) {
         return extrairCursos(caminho.toString());
     }
 
     public List<CursoImportadoDTO> extrairCursos(String nomeArquivo) {
-        try (InputStream in = new FileInputStream(nomeArquivo)) {
-            return extrairCursos(in, nomeArquivo);
+        try (InputStream arquivo = new FileInputStream(nomeArquivo)) {
+            return extrairCursos(arquivo, nomeArquivo);
         } catch (IOException e) {
-            System.err.println(time.horaAtual() + " | ERROR | Erro ao ler o arquivo " + nomeArquivo + ": " + e.getMessage() + " | Evolua");
-            return null;
+            throw new UncheckedIOException(e);
         }
     }
 
-    public List<CursoImportadoDTO> extrairCursos(InputStream arquivo, String nomeArquivo) {
+    public List<CursoImportadoDTO> extrairCursos(InputStream arquivo, String nome) {
         List<CursoImportadoDTO> cursosExtraidos = new ArrayList<>();
 
-        System.out.println(time.horaAtual() + " | INFO | Tentando abrir o arquivo: " + nomeArquivo + " | Evolua");
-
         try (Workbook workbook = new XSSFWorkbook(arquivo)) {
-            System.out.println(time.horaAtual() + " | INFO | Iniciando leitura do arquivo: " + nomeArquivo + " | Evolua");
+            DataFormatter formatter = new DataFormatter();
 
             Sheet sheet = workbook.getSheetAt(0);
+            Character delimitadorCsv = detectarDelimitadorCsv(sheet.getRow(0), formatter);
 
             for (Row row : sheet) {
                 if (row.getRowNum() == 0) {
                     continue;
                 }
+                if (linhaVazia(row, formatter)) {
+                    continue;
+                }
 
-                System.out.println(time.horaAtual() + " | INFO | Lendo a linha: " + row.getRowNum() + " | Evolua");
-
+                normalizarLinha(row, delimitadorCsv, formatter);
+                validarDadosNumericos(row, formatter);
                 CursoImportadoDTO curso = new CursoImportadoDTO();
 
                 curso.setInfoCurso(new InfoCurso(
                         null,
-                        Integer.parseInt(row.getCell(0).getStringCellValue()),
-                        row.getCell(1).getStringCellValue(),
-                        row.getCell(2).getStringCellValue(),
-                        row.getCell(3).getStringCellValue(),
-                        row.getCell(4).getStringCellValue(),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(0))),
+                        formatter.formatCellValue(row.getCell(1)),
+                        formatter.formatCellValue(row.getCell(2)),
+                        formatter.formatCellValue(row.getCell(3)),
+                        formatter.formatCellValue(row.getCell(4)),
                         null
                 ));
-
-                System.out.println(time.horaAtual() + " | INFO | Curso lido: " + row.getCell(1).getStringCellValue() + " | Evolua");
 
                 curso.setQuantidadeMatriculasSexo(new QuantidadeMatriculasSexo(
                         null,
                         null,
-                        Integer.parseInt(row.getCell(5).getStringCellValue()),
-                        Integer.parseInt(row.getCell(6).getStringCellValue())
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(5))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(6)))
                 ));
-
-                System.out.println(time.horaAtual() + " | INFO | Matrículas por sexo lidas: " + row.getCell(5).getStringCellValue() + ", " + row.getCell(6).getStringCellValue() + " | Evolua");
 
                 curso.setQuantidadeMatriculasTurno(new QuantidadeMatriculasTurno(
                         null,
                         null,
-                        Integer.parseInt(row.getCell(7).getStringCellValue()),
-                        Integer.parseInt(row.getCell(8).getStringCellValue())
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(7))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(8)))
                 ));
-
-                System.out.println(time.horaAtual() + " | INFO | Matrículas por turno lidas: " + row.getCell(7).getStringCellValue() + ", " + row.getCell(8).getStringCellValue() + " | Evolua");
 
                 curso.setQuantidadeMatriculasIdade(new QuantidadeMatriculasIdade(
                         null,
                         null,
-                        Integer.parseInt(row.getCell(9).getStringCellValue()),
-                        Integer.parseInt(row.getCell(10).getStringCellValue()),
-                        Integer.parseInt(row.getCell(11).getStringCellValue()),
-                        Integer.parseInt(row.getCell(12).getStringCellValue()),
-                        Integer.parseInt(row.getCell(13).getStringCellValue()),
-                        Integer.parseInt(row.getCell(14).getStringCellValue()),
-                        Integer.parseInt(row.getCell(15).getStringCellValue()),
-                        Integer.parseInt(row.getCell(16).getStringCellValue())
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(9))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(10))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(11))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(12))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(13))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(14))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(15))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(16)))
                 ));
-
-                System.out.println(time.horaAtual() + " | INFO | Matrículas por idade lidas: " + row.getCell(9).getStringCellValue() + ", " + row.getCell(10).getStringCellValue() + ", " + row.getCell(11).getStringCellValue() + ", " + row.getCell(12).getStringCellValue() + ", " + row.getCell(13).getStringCellValue() + ", " + row.getCell(14).getStringCellValue() + ", " + row.getCell(15).getStringCellValue() + ", " + row.getCell(16).getStringCellValue() + " | Evolua");
 
                 curso.setQuantidadeMatriculasRaca(new QuantidadeMatriculasRaca(
                         null,
                         null,
-                        Integer.parseInt(row.getCell(17).getStringCellValue()),
-                        Integer.parseInt(row.getCell(18).getStringCellValue()),
-                        Integer.parseInt(row.getCell(19).getStringCellValue()),
-                        Integer.parseInt(row.getCell(20).getStringCellValue()),
-                        Integer.parseInt(row.getCell(21).getStringCellValue()),
-                        Integer.parseInt(row.getCell(22).getStringCellValue())
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(17))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(18))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(19))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(20))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(21))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(22)))
                 ));
-
-                System.out.println(time.horaAtual() + " | INFO | Matrículas por raça lidas: " + row.getCell(17).getStringCellValue() + ", " + row.getCell(18).getStringCellValue() + ", " + row.getCell(19).getStringCellValue() + ", " + row.getCell(20).getStringCellValue() + ", " + row.getCell(21).getStringCellValue() + ", " + row.getCell(22).getStringCellValue() + " | Evolua");
 
                 curso.setQuantidadeMatriculasOutros(new QuantidadeMatriculasOutros(
                         null,
                         null,
-                        Integer.parseInt(row.getCell(41).getStringCellValue()),
-                        Integer.parseInt(row.getCell(45).getStringCellValue()),
-                        Integer.parseInt(row.getCell(43).getStringCellValue()),
-                        Integer.parseInt(row.getCell(52).getStringCellValue()),
-                        Integer.parseInt(row.getCell(47).getStringCellValue())
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(41))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(45))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(43))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(52))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(47)))
                 ));
-
-                System.out.println(time.horaAtual() + " | INFO | Outros dados de matrículas lidos: " + row.getCell(41).getStringCellValue() + ", " + row.getCell(45).getStringCellValue() + ", " + row.getCell(43).getStringCellValue() + ", " + row.getCell(52).getStringCellValue() + " | Evolua");
-
-                System.out.println(time.horaAtual() + " | INFO | Matrículas trancadas lidas: " + row.getCell(47).getStringCellValue() + " | Evolua");
 
                 curso.setQuantidadeMatriculasRede(new QuantidadeMatriculasRede(
                         null,
                         null,
-                        Integer.parseInt(row.getCell(48).getStringCellValue()),
-                        Integer.parseInt(row.getCell(49).getStringCellValue())
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(48))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(49)))
                 ));
-
-                System.out.println(time.horaAtual() + " | INFO | Matrículas por rede lidas: " + row.getCell(48).getStringCellValue() + ", " + row.getCell(49).getStringCellValue() + " | Evolua");
 
                 curso.setQuantidadeConcluintesSexo(new QuantidadeConcluintesSexo(
                         null,
                         null,
-                        Integer.parseInt(row.getCell(23).getStringCellValue()),
-                        Integer.parseInt(row.getCell(24).getStringCellValue())
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(23))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(24)))
                 ));
-
-                System.out.println(time.horaAtual() + " | INFO | Concluintes por sexo lidos: " + row.getCell(23).getStringCellValue() + ", " + row.getCell(24).getStringCellValue() + " | Evolua");
 
                 curso.setQuantidadeConcluintesTurno(new QuantidadeConcluintesTurno(
                         null,
                         null,
-                        Integer.parseInt(row.getCell(25).getStringCellValue()),
-                        Integer.parseInt(row.getCell(26).getStringCellValue())
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(25))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(26)))
                 ));
-
-                System.out.println(time.horaAtual() + " | INFO | Concluintes por turno lidos: " + row.getCell(25).getStringCellValue() + ", " + row.getCell(26).getStringCellValue() + " | Evolua");
 
                 curso.setQuantidadeConcluintesIdade(new QuantidadeConcluintesIdade(
                         null,
                         null,
-                        Integer.parseInt(row.getCell(27).getStringCellValue()),
-                        Integer.parseInt(row.getCell(28).getStringCellValue()),
-                        Integer.parseInt(row.getCell(29).getStringCellValue()),
-                        Integer.parseInt(row.getCell(30).getStringCellValue()),
-                        Integer.parseInt(row.getCell(31).getStringCellValue()),
-                        Integer.parseInt(row.getCell(32).getStringCellValue()),
-                        Integer.parseInt(row.getCell(33).getStringCellValue()),
-                        Integer.parseInt(row.getCell(34).getStringCellValue())
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(27))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(28))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(29))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(30))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(31))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(32))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(33))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(34)))
                 ));
-
-                System.out.println(time.horaAtual() + " | INFO | Concluintes por idade lidas: " + row.getCell(27).getStringCellValue() + ", " + row.getCell(28).getStringCellValue() + ", " + row.getCell(29).getStringCellValue() + ", " + row.getCell(30).getStringCellValue() + ", " + row.getCell(31).getStringCellValue() + ", " + row.getCell(32).getStringCellValue() + ", " + row.getCell(33).getStringCellValue() + ", " + row.getCell(34).getStringCellValue() + " | Evolua");
 
                 curso.setQuantidadeConcluintesRaca(new QuantidadeConcluintesRaca(
                         null,
                         null,
-                        Integer.parseInt(row.getCell(35).getStringCellValue()),
-                        Integer.parseInt(row.getCell(36).getStringCellValue()),
-                        Integer.parseInt(row.getCell(37).getStringCellValue()),
-                        Integer.parseInt(row.getCell(38).getStringCellValue()),
-                        Integer.parseInt(row.getCell(39).getStringCellValue()),
-                        Integer.parseInt(row.getCell(40).getStringCellValue())
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(35))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(36))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(37))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(38))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(39))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(40)))
                 ));
-
-                System.out.println(time.horaAtual() + " | INFO | Concluintes por raça lidos: " + row.getCell(35).getStringCellValue() + ", " + row.getCell(36).getStringCellValue() + ", " + row.getCell(37).getStringCellValue() + ", " + row.getCell(38).getStringCellValue() + ", " + row.getCell(39).getStringCellValue() + ", " + row.getCell(40).getStringCellValue() + " | Evolua");
 
                 curso.setQuantidadeConcluintesOutros(new QuantidadeConcluintesOutros(
                         null,
                         null,
-                        Integer.parseInt(row.getCell(42).getStringCellValue()),
-                        Integer.parseInt(row.getCell(46).getStringCellValue()),
-                        Integer.parseInt(row.getCell(44).getStringCellValue())
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(42))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(46))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(44)))
                 ));
-
-                System.out.println(time.horaAtual() + " | INFO | Outros dados de concluintes lidos: " + row.getCell(42).getStringCellValue() + ", " + row.getCell(46).getStringCellValue() + ", " + row.getCell(44).getStringCellValue() + " | Evolua");
 
                 curso.setQuantidadeConcluintesRede(new QuantidadeConcluintesRede(
                         null,
                         null,
-                        Integer.parseInt(row.getCell(50).getStringCellValue()),
-                        Integer.parseInt(row.getCell(51).getStringCellValue())
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(50))),
+                        Integer.valueOf(formatter.formatCellValue(row.getCell(51)))
                 ));
-
-                System.out.println(time.horaAtual() + " | INFO | Concluintes por rede lidos: " + row.getCell(50).getStringCellValue() + ", " + row.getCell(51).getStringCellValue() + " | Evolua");
 
                 cursosExtraidos.add(curso);
             }
 
-            System.out.println(time.horaAtual() + " | INFO | Leitura do arquivo finalizada: " + nomeArquivo + " | Evolua");
-
             return cursosExtraidos;
 
         } catch (IOException e) {
-            System.err.println(time.horaAtual() + " | ERROR | Erro ao ler o arquivo " + nomeArquivo + ": " + e.getMessage() + " | Evolua");
-            return cursosExtraidos;
+            throw new UncheckedIOException(e);
         }
+    }
+
+    private void validarDadosNumericos(Row row, DataFormatter formatter) {
+        for (int coluna : COLUNAS_NUMERICAS) {
+            try {
+                Integer.valueOf(formatter.formatCellValue(row.getCell(coluna)).trim());
+            } catch (NumberFormatException e) {
+                String enderecoCelula = CellReference.convertNumToColString(coluna) + (row.getRowNum() + 1);
+                throw new IllegalArgumentException(
+                        "Dado numérico inválido na célula " + enderecoCelula + "."
+                );
+            }
+        }
+    }
+
+    private Character detectarDelimitadorCsv(Row cabecalho, DataFormatter formatter) {
+        if (cabecalho == null || cabecalho.getLastCellNum() > 1 || cabecalho.getCell(0) == null) {
+            return null;
+        }
+
+        String conteudo = formatter.formatCellValue(cabecalho.getCell(0));
+        int virgulas = contarDelimitadores(conteudo, ',');
+        int pontosEVirgulas = contarDelimitadores(conteudo, ';');
+        if (virgulas == 0 && pontosEVirgulas == 0) {
+            return null;
+        }
+        return pontosEVirgulas > virgulas ? ';' : ',';
+    }
+
+    private int contarDelimitadores(String conteudo, char delimitador) {
+        int quantidade = 0;
+        boolean entreAspas = false;
+        for (int i = 0; i < conteudo.length(); i++) {
+            char caractere = conteudo.charAt(i);
+            if (caractere == '"') {
+                if (entreAspas && i + 1 < conteudo.length() && conteudo.charAt(i + 1) == '"') {
+                    i++;
+                } else {
+                    entreAspas = !entreAspas;
+                }
+            } else if (caractere == delimitador && !entreAspas) {
+                quantidade++;
+            }
+        }
+        return quantidade;
+    }
+
+    private void normalizarLinha(Row row, Character delimitadorCsv, DataFormatter formatter) {
+        if (delimitadorCsv != null && row.getLastCellNum() <= 1) {
+            String conteudo = formatter.formatCellValue(row.getCell(0));
+            List<String> campos = separarLinhaCsv(conteudo, delimitadorCsv);
+            for (int coluna = 0; coluna < campos.size(); coluna++) {
+                Cell celula = row.getCell(coluna);
+                if (celula == null) {
+                    row.createCell(coluna).setCellValue(campos.get(coluna));
+                } else {
+                    celula.setCellValue(campos.get(coluna));
+                }
+            }
+        }
+
+        for (int coluna : COLUNAS_NUMERICAS) {
+            Cell celula = row.getCell(coluna);
+            if (celula == null) {
+                row.createCell(coluna).setCellValue("0");
+            } else if (formatter.formatCellValue(celula).isBlank()) {
+                celula.setCellValue("0");
+            } else if (celula.getCellType() == CellType.NUMERIC) {
+                double valor = celula.getNumericCellValue();
+                if (Double.isFinite(valor) && valor == Math.rint(valor)
+                        && valor >= Integer.MIN_VALUE && valor <= Integer.MAX_VALUE) {
+                    celula.setCellValue(Integer.toString((int) valor));
+                }
+            } else if (celula.getCellType() == CellType.STRING) {
+                celula.setCellValue(formatter.formatCellValue(celula).trim());
+            }
+        }
+    }
+
+    private boolean linhaVazia(Row row, DataFormatter formatter) {
+        for (Cell celula : row) {
+            if (!formatter.formatCellValue(celula).isBlank()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private List<String> separarLinhaCsv(String linha, char delimitador) {
+        List<String> campos = new ArrayList<>();
+        StringBuilder campo = new StringBuilder();
+        boolean entreAspas = false;
+
+        for (int i = 0; i < linha.length(); i++) {
+            char caractere = linha.charAt(i);
+            if (caractere == '"') {
+                if (entreAspas && i + 1 < linha.length() && linha.charAt(i + 1) == '"') {
+                    campo.append('"');
+                    i++;
+                } else {
+                    entreAspas = !entreAspas;
+                }
+            } else if (caractere == delimitador && !entreAspas) {
+                campos.add(campo.toString());
+                campo.setLength(0);
+            } else {
+                campo.append(caractere);
+            }
+        }
+        campos.add(campo.toString());
+        return campos;
     }
 }
